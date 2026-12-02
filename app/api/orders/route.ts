@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { prisma } from "@/lib/prisma";
 import { getSubscriptionInfo } from "@/lib/subscription";
+import { ordersRatelimit, getClientIp } from "@/lib/rate-limit";
 
 async function getAuthenticatedUser(req: Request) {
   const authorization = req.headers.get("authorization");
@@ -14,7 +15,13 @@ async function getAuthenticatedUser(req: Request) {
 
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    }
   );
 
   const { data, error } = await supabase.auth.getUser(token);
@@ -26,14 +33,47 @@ async function getAuthenticatedUser(req: Request) {
   return data.user;
 }
 
-// POST: registrar un pedido desde la tienda pública
+type SanitizedOption = {
+  fieldName: string;
+  value: string;
+};
+
+function sanitizeSelectedOptions(raw: unknown): SanitizedOption[] {
+  if (!Array.isArray(raw)) return [];
+
+  return raw
+    .filter(
+      (opt): opt is { fieldName: string; value: string } =>
+        Boolean(opt) &&
+        typeof opt === "object" &&
+        typeof (opt as Record<string, unknown>).fieldName === "string" &&
+        typeof (opt as Record<string, unknown>).value === "string" &&
+        (opt as Record<string, string>).value.trim().length > 0
+    )
+    .slice(0, 20)
+    .map((opt) => ({
+      fieldName: opt.fieldName.trim().slice(0, 40),
+      value: opt.value.trim().slice(0, 80),
+    }));
+}
+
+// POST: registrar un pedido desde la tienda pública y reservar/descontar stock al instante
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    if (ordersRatelimit) {
+      const ip = getClientIp(req);
+      const { success } = await ordersRatelimit.limit(ip);
+      if (!success) {
+        return NextResponse.json(
+          { error: "Demasiados pedidos seguidos. Esperá un minuto e intentá de nuevo." },
+          { status: 429 }
+        );
+      }
+    }
 
+    const body = await req.json();
     const { storeSlug, customerName, paymentMethod, items } = body;
 
-    // 1. Validación básica de tipos y campos vacíos
     if (
       typeof storeSlug !== "string" ||
       !storeSlug.trim() ||
@@ -42,7 +82,8 @@ export async function POST(req: Request) {
       typeof paymentMethod !== "string" ||
       !paymentMethod.trim() ||
       !Array.isArray(items) ||
-      items.length === 0
+      items.length === 0 ||
+      items.length > 100
     ) {
       return NextResponse.json(
         { error: "Datos del pedido inválidos" },
@@ -50,7 +91,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 2. Validación estricta de paymentMethod
     const ALLOWED_PAYMENT_METHODS = ["Efectivo", "Transferencia bancaria"];
 
     if (!ALLOWED_PAYMENT_METHODS.includes(paymentMethod.trim())) {
@@ -60,7 +100,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Sanitización y límite de longitud
     const sanitizedCustomerName = customerName.trim().slice(0, 80);
 
     if (sanitizedCustomerName.length === 0) {
@@ -71,7 +110,7 @@ export async function POST(req: Request) {
     }
 
     const store = await prisma.store.findUnique({
-      where: { slug: storeSlug },
+      where: { slug: storeSlug.trim() },
     });
 
     if (!store) {
@@ -90,11 +129,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // Agrupar productos repetidos y validar cantidades
     const quantities = new Map<string, number>();
 
     for (const item of items) {
       if (
+        !item ||
         typeof item.productId !== "string" ||
         !item.productId ||
         !Number.isInteger(item.quantity) ||
@@ -126,60 +165,80 @@ export async function POST(req: Request) {
       quantities.set(item.productId, newQty);
     }
 
-    const order = await prisma.$transaction(async (tx) => {
-      const productIds = Array.from(quantities.keys());
+    const { order, productsMap } = await prisma.$transaction(
+      async (tx) => {
+        const productIds = Array.from(quantities.keys());
 
-      const products = await tx.product.findMany({
-        where: {
-          id: { in: productIds },
-          storeId: store.id,
-        },
-      });
+        const products = await tx.product.findMany({
+          where: {
+            id: { in: productIds },
+            storeId: store.id,
+          },
+        });
 
-      if (products.length !== productIds.length) {
-        throw new Error("PRODUCT_NOT_FOUND");
-      }
-
-      let total = 0;
-
-      const orderItems = products.map((product) => {
-        // Como el frontend puede mandar el mismo producto varias veces (ej: Remera Roja y Remera Azul),
-        // calculamos la cantidad real del producto en base al mapa.
-        const quantity = quantities.get(product.id)!;
-
-        if (product.stock < quantity) {
-          throw new Error("INSUFFICIENT_STOCK");
+        if (products.length !== productIds.length) {
+          throw new Error("PRODUCT_NOT_FOUND");
         }
 
-        const subtotal = product.price * quantity;
-        total += subtotal;
+        let total = 0;
+        const orderItems = [];
+
+        for (const product of products) {
+          const quantity = quantities.get(product.id)!;
+
+          // Reserva atómica: descuenta el stock inmediatamente al registrar el pedido
+          const stockReserved = await tx.product.updateMany({
+            where: {
+              id: product.id,
+              storeId: store.id,
+              stock: { gte: quantity },
+            },
+            data: {
+              stock: { decrement: quantity },
+            },
+          });
+
+          if (stockReserved.count !== 1) {
+            throw new Error("INSUFFICIENT_STOCK");
+          }
+
+          const subtotal = product.price * quantity;
+          total += subtotal;
+
+          orderItems.push({
+            productId: product.id,
+            productName: product.name,
+            unitPrice: product.price,
+            quantity,
+            subtotal,
+          });
+        }
+
+        const createdOrder = await tx.order.create({
+          data: {
+            customerName: sanitizedCustomerName,
+            paymentMethod: paymentMethod.trim(),
+            total,
+            storeId: store.id,
+            items: {
+              create: orderItems,
+            },
+          },
+          include: {
+            items: true,
+          },
+        });
 
         return {
-          productId: product.id,
-          productName: product.name,
-          unitPrice: product.price,
-          quantity,
-          subtotal,
+          order: createdOrder,
+          productsMap: new Map(products.map((p) => [p.id, p])),
         };
-      });
+      },
+      {
+        isolationLevel: "Serializable",
+      }
+    );
 
-      return await tx.order.create({
-        data: {
-          customerName: sanitizedCustomerName,
-          paymentMethod: paymentMethod.trim(),
-          total,
-          storeId: store.id,
-          items: {
-            create: orderItems,
-          },
-        },
-        include: {
-          items: true,
-        },
-      });
-    });
-
-    // 4. ARMAR EL MENSAJE DE WHATSAPP EN EL SERVIDOR
     const formatGs = (amount: number) =>
       `Gs. ${Number(amount || 0).toLocaleString("es-PY")}`;
 
@@ -189,20 +248,15 @@ export async function POST(req: Request) {
     message += `Método de pago: ${paymentMethod.trim()}\n\n`;
     message += `DETALLE DEL PEDIDO\n\n`;
 
-    // Recorremos los ítems que vienen del frontend para armar el mensaje con las variantes exactas
     for (const reqItem of items) {
-      const product = productsCache.get(reqItem.productId);
+      const product = productsMap.get(reqItem.productId);
       if (!product) continue;
 
       message += `${reqItem.quantity} x ${product.name}\n`;
 
-      // 👇 Si el ítem tiene variantes elegidas (Color, Talle, etc.)
-      if (reqItem.selectedOptions && reqItem.selectedOptions.length > 0) {
-        reqItem.selectedOptions.forEach((opt: any) => {
-          if (opt.value) {
-            message += `   ${opt.fieldName}: ${opt.value}\n`;
-          }
-        });
+      const options = sanitizeSelectedOptions(reqItem.selectedOptions);
+      for (const opt of options) {
+        message += `   ${opt.fieldName}: ${opt.value}\n`;
       }
 
       const subtotal = product.price * reqItem.quantity;
@@ -215,7 +269,6 @@ export async function POST(req: Request) {
 
     const whatsappPhone = store.whatsapp.replace(/\D/g, "");
 
-    // 5. Devolver la orden + datos seguros de WhatsApp
     return NextResponse.json(
       {
         ...order,
@@ -237,7 +290,14 @@ export async function POST(req: Request) {
 
       if (error.message === "INSUFFICIENT_STOCK") {
         return NextResponse.json(
-          { error: "No hay stock suficiente para uno de los productos" },
+          { error: "Uno de los productos ya no tiene stock disponible" },
+          { status: 409 }
+        );
+      }
+
+      if ("code" in error && error.code === "P2034") {
+        return NextResponse.json(
+          { error: "Otro cliente acaba de reservar este producto. Actualizá el catálogo." },
           { status: 409 }
         );
       }
@@ -299,7 +359,7 @@ export async function GET(req: Request) {
   }
 }
 
-// PATCH: confirmar o cancelar un pedido
+// PATCH: confirmar venta (el stock ya está reservado) o cancelar (devuelve stock)
 export async function PATCH(req: Request) {
   try {
     const user = await getAuthenticatedUser(req);
@@ -363,27 +423,7 @@ export async function PATCH(req: Request) {
             throw new Error("ORDER_NOT_PENDING");
           }
 
-          for (const item of order.items) {
-            if (!item.productId) {
-              throw new Error("PRODUCT_NOT_AVAILABLE");
-            }
-
-            const result = await tx.product.updateMany({
-              where: {
-                id: item.productId,
-                storeId: store.id,
-                stock: { gte: item.quantity },
-              },
-              data: {
-                stock: { decrement: item.quantity },
-              },
-            });
-
-            if (result.count !== 1) {
-              throw new Error("INSUFFICIENT_STOCK");
-            }
-          }
-
+          // El stock ya fue descontado al crear el pedido en reserva; solo consolidamos la venta
           const result = await tx.order.updateMany({
             where: {
               id: order.id,
@@ -420,19 +460,18 @@ export async function PATCH(req: Request) {
             throw new Error("ORDER_ALREADY_CHANGED");
           }
 
-          if (order.status === "SOLD") {
-            for (const item of order.items) {
-              if (item.productId) {
-                await tx.product.updateMany({
-                  where: {
-                    id: item.productId,
-                    storeId: store.id,
-                  },
-                  data: {
-                    stock: { increment: item.quantity },
-                  },
-                });
-              }
+          // Tanto si estaba PENDING (en reserva) como SOLD, devolvemos las unidades al inventario
+          for (const item of order.items) {
+            if (item.productId) {
+              await tx.product.updateMany({
+                where: {
+                  id: item.productId,
+                  storeId: store.id,
+                },
+                data: {
+                  stock: { increment: item.quantity },
+                },
+              });
             }
           }
         }
@@ -464,14 +503,6 @@ export async function PATCH(req: Request) {
         },
         ORDER_ALREADY_CANCELLED: {
           message: "Este pedido ya está cancelado",
-          status: 409,
-        },
-        PRODUCT_NOT_AVAILABLE: {
-          message: "Uno de los productos ya no está disponible",
-          status: 409,
-        },
-        INSUFFICIENT_STOCK: {
-          message: "No hay stock suficiente para confirmar este pedido",
           status: 409,
         },
       };

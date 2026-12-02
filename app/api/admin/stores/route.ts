@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAdmin } from "@/lib/admin-auth";
@@ -8,15 +7,19 @@ export async function GET(req: Request) {
   const admin = await verifyAdmin(req);
 
   if (!admin) {
-    return NextResponse.json(
-      { error: "No autorizado" },
-      { status: 401 }
-    );
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
   try {
     const stores = await prisma.store.findMany({
-      include: { products: true },
+      include: {
+        _count: {
+          select: {
+            products: true,
+            orders: true,
+          },
+        },
+      },
       orderBy: { createdAt: "desc" },
     });
 
@@ -33,10 +36,7 @@ export async function PUT(req: Request) {
   const admin = await verifyAdmin(req);
 
   if (!admin) {
-    return NextResponse.json(
-      { error: "No autorizado" },
-      { status: 401 }
-    );
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
   try {
@@ -47,10 +47,7 @@ export async function PUT(req: Request) {
       typeof storeId !== "string" ||
       !["activate", "extend_trial"].includes(action)
     ) {
-      return NextResponse.json(
-        { error: "Datos inválidos" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
     }
 
     const store = await prisma.store.findUnique({
@@ -68,8 +65,7 @@ export async function PUT(req: Request) {
 
     if (action === "activate") {
       const baseDate =
-        store.subscriptionEndsAt &&
-        store.subscriptionEndsAt > now
+        store.subscriptionEndsAt && store.subscriptionEndsAt > now
           ? store.subscriptionEndsAt
           : now;
 
@@ -102,12 +98,9 @@ export async function PUT(req: Request) {
 
     const currentTrialEnd =
       store.trialEndsAt ??
-      new Date(
-        store.createdAt.getTime() + 7 * 24 * 60 * 60 * 1000
-      );
+      new Date(store.createdAt.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-    const baseDate =
-      currentTrialEnd > now ? currentTrialEnd : now;
+    const baseDate = currentTrialEnd > now ? currentTrialEnd : now;
 
     const trialEndsAt = new Date(baseDate);
     trialEndsAt.setDate(trialEndsAt.getDate() + 3);
@@ -134,20 +127,22 @@ export async function DELETE(req: Request) {
   const admin = await verifyAdmin(req);
 
   if (!admin) {
-    return NextResponse.json(
-      { error: "No autorizado" },
-      { status: 401 }
-    );
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
   try {
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
+    const id = searchParams.get("id")?.trim();
 
     if (!id) {
+      return NextResponse.json({ error: "Falta el ID" }, { status: 400 });
+    }
+
+    const existing = await prisma.store.findUnique({ where: { id } });
+    if (!existing) {
       return NextResponse.json(
-        { error: "Falta el ID" },
-        { status: 400 }
+        { error: "La tienda no existe" },
+        { status: 404 }
       );
     }
 

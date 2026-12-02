@@ -21,7 +21,10 @@ type Store = {
   trialEndsAt: string | null;
   subscriptionEndsAt: string | null;
   planActivatedAt: string | null;
-  products: any[];
+  _count?: {
+    products: number;
+    orders: number;
+  };
 };
 
 type ConfirmAction = {
@@ -70,9 +73,9 @@ export default function AdminPage() {
       : store.trialEndsAt
         ? new Date(store.trialEndsAt)
         : new Date(
-            new Date(store.createdAt).getTime() +
-              7 * 24 * 60 * 60 * 1000
-          );
+          new Date(store.createdAt).getTime() +
+          7 * 24 * 60 * 60 * 1000
+        );
 
     const graceEndsAt = new Date(expiresAt);
     graceEndsAt.setDate(graceEndsAt.getDate() + 2);
@@ -362,7 +365,7 @@ Si ya realizaste el pago, puedes ignorar este mensaje.
   const mrr = activeProStores * 70000;
 
   const totalProducts = stores.reduce(
-    (acc, store) => acc + store.products.length,
+    (acc, store) => acc + (store._count?.products ?? 0),
     0
   );
 
@@ -388,11 +391,10 @@ Si ya realizaste el pago, puedes ignorar este mensaje.
       <div className="min-h-screen bg-[#0f1115] flex items-center justify-center px-4 font-sans relative">
         {toast && (
           <div
-            className={`fixed top-6 right-6 z-[60] px-6 py-4 rounded-xl shadow-2xl border ${
-              toast.type === "success"
+            className={`fixed top-6 right-6 z-[60] px-6 py-4 rounded-xl shadow-2xl border ${toast.type === "success"
                 ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
                 : "bg-red-500/10 border-red-500/20 text-red-400"
-            }`}
+              }`}
           >
             {toast.message}
           </div>
@@ -448,11 +450,10 @@ Si ya realizaste el pago, puedes ignorar este mensaje.
     <div className="min-h-screen bg-[#0f1115] text-slate-200 font-sans relative">
       {toast && (
         <div
-          className={`fixed top-6 right-6 z-[60] px-6 py-4 rounded-xl shadow-2xl border ${
-            toast.type === "success"
+          className={`fixed top-6 right-6 z-[60] px-6 py-4 rounded-xl shadow-2xl border ${toast.type === "success"
               ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
               : "bg-red-500/10 border-red-500/20 text-red-400"
-          }`}
+            }`}
         >
           {toast.message}
         </div>
@@ -560,11 +561,10 @@ Si ya realizaste el pago, puedes ignorar este mensaje.
               setSelectedUser(null);
               setSearchQuery("");
             }}
-            className={`pb-3 px-2 font-medium text-sm ${
-              activeTab === "usuarios"
+            className={`pb-3 px-2 font-medium text-sm ${activeTab === "usuarios"
                 ? "text-emerald-400 border-b-2 border-emerald-400"
                 : "text-slate-400 hover:text-white"
-            }`}
+              }`}
           >
             Gestión de Usuarios
           </button>
@@ -575,11 +575,10 @@ Si ya realizaste el pago, puedes ignorar este mensaje.
               setSelectedUser(null);
               setSearchQuery("");
             }}
-            className={`pb-3 px-2 font-medium text-sm ${
-              activeTab === "tiendas"
+            className={`pb-3 px-2 font-medium text-sm ${activeTab === "tiendas"
                 ? "text-emerald-400 border-b-2 border-emerald-400"
                 : "text-slate-400 hover:text-white"
-            }`}
+              }`}
           >
             Gestión de Tiendas
           </button>
@@ -758,7 +757,7 @@ Si ya realizaste el pago, puedes ignorar este mensaje.
                           </td>
 
                           <td className="px-6 py-4 text-slate-400">
-                            {store.products.length} items
+                            {store._count?.products ?? 0} items
                           </td>
 
                           <td className="px-6 py-4">

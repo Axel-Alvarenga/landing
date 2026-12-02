@@ -1,20 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "./useToast";
 
 export type DashboardTab = "resumen" | "productos" | "campos" | "pedidos" | "ajustes";
 
-// 👇 FUNCIÓN PARA REINTENTAR SI LA DB ESTÁ DORMIDA
 async function fetchWithRetry(url: string, options: RequestInit, retries = 3) {
   for (let i = 0; i < retries; i++) {
     try {
       const res = await fetch(url, options);
-      // Si es 500, puede ser la DB dormida, reintentamos
       if (!res.ok && res.status >= 500 && i < retries - 1) {
-        console.log(`Reintentando fetch a ${url} (intento ${i + 1})...`);
-        await new Promise((resolve) => setTimeout(resolve, 2000)); // Esperar 2 segundos
+        await new Promise((resolve) => setTimeout(resolve, 2000));
         continue;
       }
       return res;
@@ -34,6 +31,35 @@ export function useDashboard() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<DashboardTab>("resumen");
   const { toast, showToast } = useToast();
+  const isLoggingOutRef = useRef(false);
+
+  // Cerrar sesión automáticamente si el usuario abandona /dashboard dentro de la app
+  useEffect(() => {
+    const signOutOnLeave = async () => {
+      if (isLoggingOutRef.current) return;
+      if (!window.location.pathname.startsWith("/dashboard")) {
+        isLoggingOutRef.current = true;
+        localStorage.removeItem("currentStoreSlug");
+        await supabase.auth.signOut().catch(() => null);
+      }
+    };
+
+    window.addEventListener("popstate", signOutOnLeave);
+
+    return () => {
+      window.removeEventListener("popstate", signOutOnLeave);
+      // Si el componente Dashboard se desmonta por navegación interna (Next Link / router.push)
+      if (
+        typeof window !== "undefined" &&
+        !window.location.pathname.startsWith("/dashboard") &&
+        !isLoggingOutRef.current
+      ) {
+        isLoggingOutRef.current = true;
+        localStorage.removeItem("currentStoreSlug");
+        supabase.auth.signOut().catch(() => null);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -50,7 +76,6 @@ export function useDashboard() {
           return;
         }
 
-        // 👇 Usamos fetchWithRetry
         const res = await fetchWithRetry("/api/stores/me", {
           method: "GET",
           headers: { Authorization: `Bearer ${session.access_token}` },
@@ -60,7 +85,7 @@ export function useDashboard() {
         if (!res.ok) {
           const errorData = await res.json().catch(() => null);
           console.error("Error buscando tienda:", errorData);
-          
+
           if (res.status === 401 || res.status === 403) {
             await supabase.auth.signOut();
             if (isMounted) window.location.href = "/login";
@@ -82,7 +107,6 @@ export function useDashboard() {
           setProducts(data.products || []);
 
           if (data.subscription?.canManage) {
-            // 👇 Usamos fetchWithRetry para los campos
             const fieldsRes = await fetchWithRetry("/api/custom-fields", {
               method: "GET",
               headers: { Authorization: `Bearer ${session.access_token}` },
@@ -93,7 +117,6 @@ export function useDashboard() {
               setCustomFields(Array.isArray(fieldsData) ? fieldsData : []);
             }
 
-            // 👇 Usamos fetchWithRetry para los pedidos
             const ordersRes = await fetchWithRetry("/api/orders", {
               method: "GET",
               headers: { Authorization: `Bearer ${session.access_token}` },
@@ -105,7 +128,6 @@ export function useDashboard() {
             }
           }
         }
-
       } catch (error) {
         console.error("Error cargando Dashboard:", error);
         if (isMounted) {
@@ -113,7 +135,7 @@ export function useDashboard() {
           setProducts([]);
         }
       } finally {
-        if (isMounted) setLoading(false); 
+        if (isMounted) setLoading(false);
       }
     };
 
@@ -125,6 +147,7 @@ export function useDashboard() {
   }, []);
 
   const handleLogout = async () => {
+    isLoggingOutRef.current = true;
     await supabase.auth.signOut();
     localStorage.removeItem("currentStoreSlug");
     window.location.href = "/login";
