@@ -94,53 +94,7 @@ export function StoreFilters({
         </div>
       )}
 
-      {/* Filtros por custom fields + orden */}
-      <div className="flex flex-wrap gap-4 items-end">
-        {filterableFields.map((field) => {
-          const value = customFilters[field.id] || "";
-          const options =
-            field.type === "SELECT" ? field.options : ["true", "false"];
-
-          const formattedOptions = [
-            { value: "", label: "Todos" },
-            ...options.map((opt) => ({
-              value: opt,
-              label:
-                field.type === "CHECKBOX"
-                  ? opt === "true"
-                    ? "Sí"
-                    : "No"
-                  : opt,
-            })),
-          ];
-
-          return (
-            <div key={field.id} className="w-full sm:w-auto min-w-[140px]">
-              <label className="block text-[10px] uppercase font-bold tracking-wider opacity-80 mb-1.5">
-                {field.name}
-              </label>
-              <CustomSelect
-                value={value}
-                onChange={(val) => onCustomFilterChange(field.id, val)}
-                options={formattedOptions}
-                isLightTheme={isLightTheme}
-              />
-            </div>
-          );
-        })}
-
-        <div className="w-full sm:w-auto sm:ml-auto min-w-[160px]">
-          <label className="block text-[10px] uppercase font-bold tracking-wider opacity-80 mb-1.5">
-            Ordenar por
-          </label>
-          <CustomSelect
-            value={sortBy}
-            onChange={onSortChange}
-            options={sortOptions}
-            isLightTheme={isLightTheme}
-          />
-        </div>
-      </div>
+      
     </div>
   );
 }
