@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { useDialog } from "@/lib/dialog-context";
 import type { ToastType } from "./useToast";
 import type { DashboardTab } from "./useDashboard";
 
@@ -15,15 +16,12 @@ interface UseOrdersArgs {
   activeTab: DashboardTab;
 }
 
-// 👇 Función para reintentar si la DB está dormida
 async function fetchWithRetry(url: string, options: RequestInit, retries = 3) {
   for (let i = 0; i < retries; i++) {
     try {
       const res = await fetch(url, options);
-      // Si es 500, puede ser la DB dormida, reintentamos
       if (!res.ok && res.status >= 500 && i < retries - 1) {
-        console.log(`Reintentando fetch a ${url} (intento ${i + 1})...`);
-        await new Promise((resolve) => setTimeout(resolve, 2000)); // Esperar 2 segundos
+        await new Promise((resolve) => setTimeout(resolve, 2000));
         continue;
       }
       return res;
@@ -35,21 +33,22 @@ async function fetchWithRetry(url: string, options: RequestInit, retries = 3) {
   throw new Error("No se pudo conectar");
 }
 
-export function useOrders({ 
-  orders, 
-  setOrders, 
-  setProducts, 
+export function useOrders({
+  orders,
+  setOrders,
+  setProducts,
   showToast,
-  activeTab
+  activeTab,
 }: UseOrdersArgs) {
+  const { showConfirm } = useDialog();
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [processingOrderId, setProcessingOrderId] = useState<string | null>(null);
-  
+
   const prevPendingCount = useRef<number | null>(null);
-  const hasExpiredRef = useRef(false); // 👈 Evita seguir consultando si la sesión expiró
+  const hasExpiredRef = useRef(false);
 
   const refreshOrders = async (silent = false) => {
-    if (hasExpiredRef.current) return; // Si ya sabemos que expiró, no hacemos nada
+    if (hasExpiredRef.current) return;
 
     if (!silent) setLoadingOrders(true);
     try {
@@ -69,7 +68,6 @@ export function useOrders({
         cache: "no-store",
       });
 
-      // 👇 Si la API dice 401, silenciamos el error y marcamos como expirado
       if (res.status === 401) {
         hasExpiredRef.current = true;
         return;
@@ -88,18 +86,18 @@ export function useOrders({
           showToast("¡Tenés un pedido nuevo! 🛎️", "success");
         }
       }
-      
-      prevPendingCount.current = currentPendingCount;
 
+      prevPendingCount.current = currentPendingCount;
     } catch (error) {
       console.error(error);
-      if (!silent) showToast(error instanceof Error ? error.message : "Error al cargar pedidos", "error");
+      if (!silent) {
+        showToast(error instanceof Error ? error.message : "Error al cargar pedidos", "error");
+      }
     } finally {
       if (!silent) setLoadingOrders(false);
     }
   };
 
-  // 👇 AUTO-REFRESCO INTELIGENTE
   useEffect(() => {
     refreshOrders(true);
 
@@ -108,17 +106,10 @@ export function useOrders({
     }, 15000);
 
     return () => clearInterval(interval);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleOrderAction = async (orderId: string, action: "confirm" | "cancel") => {
-    const confirmation =
-      action === "confirm"
-        ? "¿Confirmar este pedido como vendido? Se descontará el stock."
-        : "¿Cancelar este pedido? Si ya estaba vendido, se devolverá el stock.";
-
-    if (!confirm(confirmation)) return;
-
+  const executeOrderAction = async (orderId: string, action: "confirm" | "cancel") => {
     setProcessingOrderId(orderId);
     try {
       const {
@@ -143,12 +134,10 @@ export function useOrders({
         previous.map((order) => (order.id === orderId ? data : order))
       );
 
-      // Actualizamos la ref manualmente al confirmar/cancelar para que no salte el toast
       if (prevPendingCount.current !== null) {
         prevPendingCount.current = Math.max(0, prevPendingCount.current - 1);
       }
 
-      // Actualizar productos para reflejar el stock nuevo
       const storeRes = await fetch("/api/stores/me", {
         method: "GET",
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -162,8 +151,8 @@ export function useOrders({
 
       showToast(
         action === "confirm"
-          ? "Pedido confirmado. Stock actualizado."
-          : "Pedido cancelado. Stock actualizado si correspondía."
+          ? "Venta confirmada correctamente."
+          : "Pedido cancelado y stock liberado."
       );
     } catch (error) {
       console.error("Error al procesar pedido:", error);
@@ -175,6 +164,20 @@ export function useOrders({
     } finally {
       setProcessingOrderId(null);
     }
+  };
+
+  const handleOrderAction = (orderId: string, action: "confirm" | "cancel") => {
+    const isConfirm = action === "confirm";
+
+    showConfirm({
+      title: isConfirm ? "¿Confirmar venta?" : "¿Cancelar pedido?",
+      message: isConfirm
+        ? "El pedido pasará a estado Vendido. El stock ya fue reservado al momento de recibir el pedido."
+        : "El pedido será cancelado y las unidades reservadas volverán a estar disponibles en tu inventario.",
+      confirmText: isConfirm ? "Sí, confirmar venta" : "Sí, cancelar pedido",
+      cancelText: "Volver",
+      onConfirm: () => executeOrderAction(orderId, action),
+    });
   };
 
   return {

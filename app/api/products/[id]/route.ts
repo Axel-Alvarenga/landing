@@ -32,10 +32,13 @@ async function getManageableProduct(id: string, userId: string) {
     include: {
       store: {
         select: {
+          id: true,
+          userId: true,
+          createdAt: true, 
           trialEndsAt: true,
           subscriptionEndsAt: true,
           planActivatedAt: true,
-        },
+        }
       },
     },
   });

@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -24,15 +23,15 @@ enum CustomFieldType {
 }
 
 model Store {
-  id                 String    @id @default(cuid())
-  slug               String    @unique
+  id                 String        @id @default(cuid())
+  slug               String        @unique
   name               String
   category           String
   template           String
   email              String
   whatsapp           String
   logoUrl            String?
-  userId             String?
+  userId             String?       @unique
 
   trialEndsAt        DateTime?
   subscriptionEndsAt DateTime?
@@ -42,43 +41,46 @@ model Store {
   orders             Order[]
   customFields       CustomField[]
 
-  createdAt          DateTime  @default(now())
+  createdAt          DateTime      @default(now())
 }
 
 model Product {
-  id                String      @id @default(cuid())
+  id                String                    @id @default(cuid())
   name              String
-  price             Float
-  stock             Int         @default(0)
+  price             Int
+  stock             Int                       @default(0)
   imageUrl          String?
   category          String?
 
   storeId           String
-  store             Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  store             Store                     @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   orderItems        OrderItem[]
   customFieldValues ProductCustomFieldValue[]
 
-  createdAt         DateTime    @default(now())
+  createdAt         DateTime                  @default(now())
+
+  @@index([storeId])
 }
 
 model CustomField {
-  id          String          @id @default(cuid())
+  id          String                    @id @default(cuid())
   name        String
   type        CustomFieldType
-  options     String[]        @default([])
-  showInStore Boolean         @default(false)
-  required    Boolean         @default(false)
-  sortOrder   Int             @default(0)
+  options     String[]                  @default([])
+  showInStore Boolean                   @default(false)
+  required    Boolean                   @default(false)
+  sortOrder   Int                       @default(0)
 
   storeId     String
-  store       Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  store       Store                     @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   values      ProductCustomFieldValue[]
 
-  createdAt   DateTime        @default(now())
+  createdAt   DateTime                  @default(now())
 
   @@unique([storeId, name])
+  @@index([storeId])
 }
 
 model ProductCustomFieldValue {
@@ -92,13 +94,16 @@ model ProductCustomFieldValue {
   field     CustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
 
   @@unique([productId, fieldId])
+  @@index([fieldId])
 }
 
 model Order {
   id            String      @id @default(cuid())
   customerName  String
+  customerPhone String?
+  notes         String?
   paymentMethod String
-  total         Float
+  total         Int
   status        OrderStatus @default(PENDING)
 
   storeId       String
@@ -110,18 +115,23 @@ model Order {
   updatedAt     DateTime    @updatedAt
   soldAt        DateTime?
   cancelledAt   DateTime?
+
+  @@index([storeId, createdAt])
 }
 
 model OrderItem {
-  id          String  @id @default(cuid())
+  id          String   @id @default(cuid())
   productName String
-  unitPrice   Float
+  unitPrice   Int
   quantity    Int
-  subtotal    Float
+  subtotal    Int
 
   orderId     String
-  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   productId   String?
   product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
 }

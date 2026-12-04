@@ -17,7 +17,7 @@ import { StoreFilters } from "@/components/store/StoreFilters";
 import { ProductGrid } from "@/components/store/ProductGrid";
 import { StoreFooter } from "@/components/store/StoreFooter";
 import { CartDrawer } from "@/components/store/CartDrawer";
-import { ProductDetailModal } from "@/components/store/ProductDetailModal"; // 👈 NUEVO IMPORT
+import { ProductDetailModal } from "@/components/store/ProductDetailModal";
 
 export default function StorePage({
   params,
@@ -25,7 +25,7 @@ export default function StorePage({
   params: Promise<{ slug: string }>;
 }) {
   const { store, products, loading, slug } = useStore(params);
-  
+
   const {
     cart,
     isCartOpen,
@@ -34,9 +34,13 @@ export default function StorePage({
     updateQuantity,
     removeFromCart,
     clearCart,
-    total,
     totalItems,
   } = useCart(slug);
+
+  const total = cart.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
 
   const filters = useProductFilters(products, store);
 
@@ -50,11 +54,9 @@ export default function StorePage({
   } = useCheckout({
     store,
     cart,
-    total,
     onSuccess: clearCart,
   });
 
-  // 👇 Estado para el modal del producto
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   if (loading) return <StoreLoading />;
@@ -111,14 +113,13 @@ export default function StorePage({
           themeBg={theme.bg}
           themeCard={theme.card}
           themeAccent={theme.accent}
-          onProductClick={(product) => setSelectedProduct(product)} // 👈 Abre el modal
+          onProductClick={(product) => setSelectedProduct(product)}
           onResetFilters={filters.resetFilters}
         />
       </main>
 
       <StoreFooter storeName={store.name} isLightTheme={isLightTheme} />
 
-      {/* Fondo del carrito */}
       <div
         className={`fixed inset-0 bg-black/50 z-40 transition-opacity ${
           isCartOpen ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -141,7 +142,6 @@ export default function StorePage({
         onCheckout={handleCheckout}
       />
 
-      {/* 👇 MODAL DEL PRODUCTO */}
       <ProductDetailModal
         product={selectedProduct}
         storeCustomFields={store.customFields}

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -8,14 +7,12 @@ import { useDialog } from "@/lib/dialog-context";
 interface UseCheckoutArgs {
   store: Store | null;
   cart: CartItem[];
-  total: number;
   onSuccess: () => void;
 }
 
 export function useCheckout({
   store,
   cart,
-  total,
   onSuccess,
 }: UseCheckoutArgs) {
   const { showAlert } = useDialog();
@@ -27,7 +24,6 @@ export function useCheckout({
   const handleCheckout = async () => {
     if (!store || cart.length === 0 || isCheckingOut) return;
 
-    // Validar nombre
     if (!customerName.trim()) {
       showAlert(
         "Falta el nombre",
@@ -51,6 +47,10 @@ export function useCheckout({
           items: cart.map((item) => ({
             productId: item.id,
             quantity: item.quantity,
+            selectedOptions:
+              "selectedOptions" in item && Array.isArray(item.selectedOptions)
+                ? item.selectedOptions
+                : [],
           })),
         }),
       });
@@ -58,30 +58,21 @@ export function useCheckout({
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.error || "No se pudo registrar el pedido."
-        );
+        throw new Error(data.error || "No se pudo registrar el pedido.");
       }
 
       const { whatsappPhone, whatsappMessage } = data;
 
-      // Validar número de WhatsApp recibido del backend
       if (!whatsappPhone) {
-        throw new Error(
-          "El número de WhatsApp de esta tienda no es válido."
-        );
+        throw new Error("El número de WhatsApp de esta tienda no es válido.");
       }
 
       const whatsappUrl = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(
         whatsappMessage
       )}`;
 
-      // Limpiar carrito
       onSuccess();
-
-      // Redirigir a WhatsApp
       window.location.href = whatsappUrl;
-
     } catch (error) {
       console.error("Error al finalizar pedido:", error);
 
