@@ -36,6 +36,6 @@ export const allTemplates = [
   { id: "n4", name: "Nieve", category: "Global", color: "bg-slate-50", textColor: "text-slate-800", bg: "bg-slate-50", accent: "text-indigo-600", card: "bg-white", nav: "bg-slate-50/80", isLight: true },
   { id: "n5", name: "Cyberpunk", category: "Global", color: "bg-fuchsia-900", textColor: "text-fuchsia-400", bg: "bg-fuchsia-900", accent: "text-fuchsia-400", card: "bg-fuchsia-950", nav: "bg-fuchsia-900/80", isLight: false },
   { id: "n6", name: "Tierra", category: "Global", color: "bg-amber-100", textColor: "text-amber-900", bg: "bg-amber-100", accent: "text-amber-700", card: "bg-white", nav: "bg-amber-100/80", isLight: true },
-  { id: "fp1", name: "FinanPy Oscuro", category: "Global", color: "bg-[linear-gradient(90deg,#061B49_0%,#09359A_55%,#5FD136_100%)]", textColor: "text-[#7CE84B]", bg: "bg-[#061B49]", accent: "text-[#7CE84B]", card: "bg-[#09359A]/40", nav: "bg-[#061B49]/90", isLight: false },
-  { id: "fp2", name: "FinanPy Claro", category: "Global", color: "bg-[linear-gradient(90deg,#09359A_0%,#269E68_65%,#5FD136_100%)]", textColor: "text-[#061B49]", bg: "bg-slate-50", accent: "text-[#27851B]", card: "bg-white", nav: "bg-[linear-gradient(90deg,#061B49_0%,#09359A_55%,#5FD136_100%)] text-white", isLight: true }
+  { id: "fp1", name: "FinanPy Oscuro", category: "Global", color: "bg-[linear-gradient(90deg,#061B49_0%,#09359A_55%,#5FD136_100%)]", textColor: "text-[#7CE84B]", bg: "bg-[#061B49]", accent: "text-[#7CE84B]", card: "bg-[#09359A]/40", nav: "bg-[#061B49]/90", isLight: false }
+  
 ];

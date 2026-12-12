@@ -28,13 +28,12 @@ export const templateColors: Record<string, TemplateTheme> = {
   n5: { bg: "bg-fuchsia-900", text: "text-fuchsia-400", accent: "text-fuchsia-400", card: "bg-fuchsia-950", nav: "bg-fuchsia-900/80" },
   n6: { bg: "bg-amber-100", text: "text-amber-900", accent: "text-amber-700", card: "bg-white", nav: "bg-amber-100/80" },
   fp1: { bg: "bg-[#061B49]", text: "text-white", accent: "text-[#7CE84B]", card: "bg-[#09359A]/40", nav: "bg-[#061B49]/90" },
-  fp2: { bg: "bg-slate-50", text: "text-[#061B49]", accent: "text-[#27851B]", card: "bg-white", nav: "bg-[linear-gradient(90deg,#061B49_0%,#09359A_55%,#5FD136_100%)] text-white" },
   default: { bg: "bg-[#0f1115]", text: "text-white", accent: "text-emerald-500", card: "bg-[#15181e]", nav: "bg-[#0f1115]/80" },
 };
 
 export const lightThemes = [
   "g2", "g4", "r2", "r3", "rl2", "z1",
-  "ri1", "ri2", "n4", "n6", "fp2",
+  "ri1", "ri2", "n4", "n6",
 ];
 
 export function getTheme(template: string): TemplateTheme {
