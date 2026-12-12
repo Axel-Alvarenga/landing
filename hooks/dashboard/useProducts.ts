@@ -33,15 +33,16 @@ export function useProducts({
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editImageUrl, setEditImageUrl] = useState("");
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
-  
+
   const [isUpdatingStock, setIsUpdatingStock] = useState<string | null>(null);
+  const [isTogglingStatus, setIsTogglingStatus] = useState<string | null>(null);
   const [isImporting, setIsImporting] = useState(false);
 
   const resetForm = () => {
     setNewProduct(EMPTY_PRODUCT);
     setImageFile(null);
     setEditImageUrl("");
-    setEditingProductId(null); // 👈 Aseguramos que se limpie
+    setEditingProductId(null);
     setCustomFieldValues({});
     setIsAdding(false);
   };
@@ -89,7 +90,6 @@ export function useProducts({
       }
 
       const isEditing = !!editingProductId;
-      // 👇 Construcción segura de la URL y el método
       const url = isEditing ? `/api/products/${editingProductId}` : "/api/products";
       const method = isEditing ? "PUT" : "POST";
 
@@ -183,7 +183,7 @@ export function useProducts({
           console.error(error);
           showToast("Error al eliminar el producto", "error");
         }
-      }
+      },
     });
   };
 
@@ -197,9 +197,9 @@ export function useProducts({
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`
+          Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ delta })
+        body: JSON.stringify({ delta }),
       });
 
       const data = await res.json();
@@ -215,6 +215,42 @@ export function useProducts({
     }
   };
 
+  const handleToggleProductStatus = async (productId: string, nextStatus: boolean) => {
+    setIsTogglingStatus(productId);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Sesión expirada");
+
+      const res = await fetch(`/api/products/${productId}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ isActive: nextStatus }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Error al actualizar estado");
+
+      setProducts((prev) =>
+        prev.map((p) => (p.id === productId ? { ...p, isActive: data.isActive } : p))
+      );
+      showToast(
+        data.isActive
+          ? "Producto visible en la tienda"
+          : "Producto oculto de la tienda"
+      );
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "Error al cambiar estado",
+        "error"
+      );
+    } finally {
+      setIsTogglingStatus(null);
+    }
+  };
+
   const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !store) return;
@@ -222,14 +258,14 @@ export function useProducts({
     setIsImporting(true);
     try {
       const text = await file.text();
-      
-      const lines = text.split("\n").map(line => line.trim()).filter(Boolean);
+
+      const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
       const headers = lines[0].toLowerCase().split(",");
-      
-      const nameIndex = headers.findIndex(h => h.includes("nombre"));
-      const priceIndex = headers.findIndex(h => h.includes("precio"));
-      const stockIndex = headers.findIndex(h => h.includes("stock"));
-      const catIndex = headers.findIndex(h => h.includes("categoria"));
+
+      const nameIndex = headers.findIndex((h) => h.includes("nombre"));
+      const priceIndex = headers.findIndex((h) => h.includes("precio"));
+      const stockIndex = headers.findIndex((h) => h.includes("stock"));
+      const catIndex = headers.findIndex((h) => h.includes("categoria"));
 
       if (nameIndex === -1 || priceIndex === -1) {
         throw new Error("El CSV debe tener al menos las columnas 'nombre' y 'precio'.");
@@ -238,22 +274,22 @@ export function useProducts({
       const newProducts = [];
       for (let i = 1; i < lines.length; i++) {
         const cols = lines[i].split(",");
-        
+
         if (!cols[nameIndex] || !cols[priceIndex]) continue;
 
         const productData: any = {
-          name: cols[nameIndex].replace(/^"|"$/g, '').trim(),
+          name: cols[nameIndex].replace(/^"|"$/g, "").trim(),
           price: Number(cols[priceIndex].replace(/[^0-9.-]+/g, "")),
           stock: stockIndex !== -1 ? Number(cols[stockIndex]) || 0 : 0,
-          category: catIndex !== -1 ? cols[catIndex].replace(/^"|"$/g, '').trim() : "General",
-          customFields: {}
+          category: catIndex !== -1 ? cols[catIndex].replace(/^"|"$/g, "").trim() : "General",
+          customFields: {},
         };
 
         headers.forEach((header, index) => {
           if (["nombre", "precio", "stock", "categoria"].includes(header)) return;
-          
+
           if (cols[index]) {
-            productData.customFields[header.trim()] = cols[index].replace(/^"|"$/g, '').trim();
+            productData.customFields[header.trim()] = cols[index].replace(/^"|"$/g, "").trim();
           }
         });
 
@@ -269,9 +305,9 @@ export function useProducts({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`
+          Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ storeId: store.id, products: newProducts })
+        body: JSON.stringify({ storeId: store.id, products: newProducts }),
       });
 
       const data = await res.json();
@@ -279,7 +315,7 @@ export function useProducts({
 
       const storeRes = await fetch("/api/stores/me", {
         headers: { Authorization: `Bearer ${session.access_token}` },
-        cache: "no-store"
+        cache: "no-store",
       });
       if (storeRes.ok) {
         const storeData = await storeRes.json();
@@ -314,7 +350,9 @@ export function useProducts({
     handleDeleteProduct,
     handleQuickStockUpdate,
     isUpdatingStock,
+    handleToggleProductStatus,
+    isTogglingStatus,
     handleImportCSV,
-    isImporting
+    isImporting,
   };
 }

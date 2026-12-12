@@ -10,6 +10,8 @@ interface ProductsSectionProps {
   onDelete: (id: string) => void;
   onUpdateStock: (id: string, delta: number) => void;
   isUpdatingStock: string | null;
+  onToggleStatus: (id: string, nextStatus: boolean) => void;
+  isTogglingStatus: string | null;
   onImportCSV: (e: React.ChangeEvent<HTMLInputElement>) => void;
   isImporting: boolean;
 }
@@ -22,6 +24,8 @@ export function ProductsSection({
   onDelete,
   onUpdateStock,
   isUpdatingStock,
+  onToggleStatus,
+  isTogglingStatus,
   onImportCSV,
   isImporting,
 }: ProductsSectionProps) {
@@ -72,19 +76,19 @@ export function ProductsSection({
   const handleDownloadTemplate = () => {
     const baseColumns = ["nombre", "precio", "stock", "categoria"];
     const customColumns = customFields.map((f) => f.name.toLowerCase());
-    
+
     const headers = [...baseColumns, ...customColumns].join(",");
 
     const exampleValues = [
-      "Remera Básica", 
-      "15000", 
-      "10", 
+      "Remera Básica",
+      "15000",
+      "10",
       "Indumentaria",
-      ...customColumns.map(() => "Ejemplo")
+      ...customColumns.map(() => "Ejemplo"),
     ].join(",");
 
     const csvContent = `${headers}\n${exampleValues}`;
-    
+
     const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -118,7 +122,7 @@ export function ProductsSection({
               Mostrando {paginatedProducts.length} de {filteredProducts.length} productos
             </p>
           </div>
-          
+
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               onClick={handleDownloadTemplate}
@@ -126,7 +130,7 @@ export function ProductsSection({
             >
               Descargar plantilla
             </button>
-            
+
             <div className="h-4 w-px bg-slate-700 hidden sm:block"></div>
 
             <input
@@ -136,7 +140,7 @@ export function ProductsSection({
               onChange={onImportCSV}
               className="hidden"
             />
-            
+
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={isImporting}
@@ -157,7 +161,9 @@ export function ProductsSection({
         <div className="overflow-x-auto">
           {paginatedProducts.length === 0 ? (
             <div className="p-10 text-center text-slate-500">
-              {searchQuery ? "No se encontraron productos con ese nombre." : "No tenés productos creados."}
+              {searchQuery
+                ? "No se encontraron productos con ese nombre."
+                : "No tenés productos creados."}
             </div>
           ) : (
             <table className="w-full text-left text-sm">
@@ -172,6 +178,7 @@ export function ProductsSection({
                   <th className="px-4 md:px-6 py-3 font-medium hidden md:table-cell">
                     Stock
                   </th>
+                  <th className="px-4 md:px-6 py-3 font-medium">Estado</th>
                   <th className="px-4 md:px-6 py-3 font-medium text-right">
                     Acciones
                   </th>
@@ -184,10 +191,16 @@ export function ProductsSection({
                     customFields.length > 0 &&
                     (p.customFieldValues || []).length > 0;
                   const isUpdatingThis = isUpdatingStock === p.id;
+                  const isTogglingThis = isTogglingStatus === p.id;
+                  const isActive = p.isActive !== false;
 
                   return (
                     <Fragment key={p.id}>
-                      <tr className="hover:bg-[#1a1e26]/50 transition">
+                      <tr
+                        className={`hover:bg-[#1a1e26]/50 transition ${
+                          !isActive ? "opacity-60" : ""
+                        }`}
+                      >
                         <td className="px-2 py-4">
                           {hasCustomFields && (
                             <button
@@ -203,7 +216,7 @@ export function ProductsSection({
 
                         <td className="px-4 md:px-6 py-4">
                           <p className="font-medium text-white">{p.name}</p>
-                          
+
                           <div className="flex md:hidden items-center gap-2 mt-2">
                             <button
                               onClick={() => onUpdateStock(p.id, -1)}
@@ -212,7 +225,13 @@ export function ProductsSection({
                             >
                               -
                             </button>
-                            <span className={`text-xs font-medium w-6 text-center ${isUpdatingThis ? "text-slate-500 animate-pulse" : "text-slate-400"}`}>
+                            <span
+                              className={`text-xs font-medium w-6 text-center ${
+                                isUpdatingThis
+                                  ? "text-slate-500 animate-pulse"
+                                  : "text-slate-400"
+                              }`}
+                            >
                               {p.stock}
                             </span>
                             <button
@@ -244,7 +263,13 @@ export function ProductsSection({
                             >
                               -
                             </button>
-                            <span className={`w-8 text-center font-medium ${isUpdatingThis ? "text-slate-500 animate-pulse" : "text-slate-300"}`}>
+                            <span
+                              className={`w-8 text-center font-medium ${
+                                isUpdatingThis
+                                  ? "text-slate-500 animate-pulse"
+                                  : "text-slate-300"
+                              }`}
+                            >
                               {p.stock}
                             </span>
                             <button
@@ -255,6 +280,37 @@ export function ProductsSection({
                               +
                             </button>
                           </div>
+                        </td>
+
+                        <td className="px-4 md:px-6 py-4">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isActive}
+                            disabled={isTogglingThis}
+                            onClick={() => onToggleStatus(p.id, !isActive)}
+                            title={
+                              isActive
+                                ? "Visible en tienda (clic para ocultar)"
+                                : "Oculto en tienda (clic para mostrar)"
+                            }
+                            className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium transition disabled:opacity-50 ${
+                              isActive
+                                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25"
+                                : "bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700"
+                            }`}
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                isActive ? "bg-emerald-400" : "bg-slate-500"
+                              }`}
+                            />
+                            {isTogglingThis
+                              ? "..."
+                              : isActive
+                              ? "Activo"
+                              : "Inactivo"}
+                          </button>
                         </td>
 
                         <td className="px-4 md:px-6 py-4 text-right">
@@ -277,7 +333,7 @@ export function ProductsSection({
 
                       {isExpanded && (
                         <tr className="bg-[#0f1115]">
-                          <td colSpan={6} className="px-6 py-4">
+                          <td colSpan={7} className="px-6 py-4">
                             <p className="text-[10px] uppercase tracking-wide text-slate-500 font-bold mb-3">
                               Campos personalizados
                             </p>

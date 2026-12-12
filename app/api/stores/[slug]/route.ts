@@ -22,7 +22,6 @@ export async function GET(
         logoUrl: true,
         whatsapp: true,
 
-        // 👇 Solo campos visibles en la tienda pública
         customFields: {
           where: { showInStore: true },
           orderBy: { sortOrder: "asc" },
@@ -37,6 +36,8 @@ export async function GET(
         },
 
         products: {
+          where: { isActive: true },
+          orderBy: { createdAt: "desc" },
           select: {
             id: true,
             name: true,
@@ -45,7 +46,6 @@ export async function GET(
             imageUrl: true,
             category: true,
 
-            // 👇 Valores de campos personalizados de cada producto
             customFieldValues: {
               select: {
                 fieldId: true,
@@ -65,7 +65,6 @@ export async function GET(
     }
 
     return NextResponse.json(store);
-
   } catch (error) {
     console.error("Error al consultar tienda:", error);
 
@@ -82,7 +81,6 @@ export async function PUT(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    // 1. Verificar sesión
     const authHeader = req.headers.get("Authorization");
     const token = authHeader?.replace("Bearer ", "");
 
@@ -109,7 +107,6 @@ export async function PUT(
 
     const { slug } = await params;
 
-    // 2. Comprobar que la tienda pertenezca al usuario
     const store = await prisma.store.findFirst({
       where: {
         slug,
@@ -124,7 +121,6 @@ export async function PUT(
       );
     }
 
-    // 3. Verificar suscripción
     const subscription = getSubscriptionInfo(store);
 
     if (!subscription.canManage) {
@@ -137,7 +133,6 @@ export async function PUT(
       );
     }
 
-    // 4. Validar los datos recibidos
     const body = await req.json();
 
     const updateData: {
@@ -183,7 +178,6 @@ export async function PUT(
       );
     }
 
-    // 5. Actualizar tienda sin devolver información privada
     const updatedStore = await prisma.store.update({
       where: { id: store.id },
       data: updateData,
@@ -196,7 +190,6 @@ export async function PUT(
     });
 
     return NextResponse.json(updatedStore);
-
   } catch (error) {
     console.error("Error al actualizar tienda:", error);
 

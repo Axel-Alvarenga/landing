@@ -59,6 +59,8 @@ export default function DashboardPage() {
     handleDeleteProduct,
     handleQuickStockUpdate,
     isUpdatingStock,
+    handleToggleProductStatus,
+    isTogglingStatus,
     handleImportCSV,
     isImporting,
   } = useProducts({ store, products, setProducts, customFields, showToast });
@@ -68,12 +70,12 @@ export default function DashboardPage() {
     processingOrderId,
     refreshOrders,
     handleOrderAction,
-  } = useOrders({ 
-    orders, 
-    setOrders, 
-    setProducts, 
+  } = useOrders({
+    orders,
+    setOrders,
+    setProducts,
     showToast,
-    activeTab 
+    activeTab,
   });
 
   const {
@@ -198,6 +200,8 @@ export default function DashboardPage() {
             onDelete={handleDeleteProduct}
             onUpdateStock={handleQuickStockUpdate}
             isUpdatingStock={isUpdatingStock}
+            onToggleStatus={handleToggleProductStatus}
+            isTogglingStatus={isTogglingStatus}
             onImportCSV={handleImportCSV}
             isImporting={isImporting}
           />

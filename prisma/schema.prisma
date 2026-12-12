@@ -51,6 +51,7 @@ model Product {
   stock             Int                       @default(0)
   imageUrl          String?
   category          String?
+  isActive          Boolean                   @default(true)
 
   storeId           String
   store             Store                     @relation(fields: [storeId], references: [id], onDelete: Cascade)
