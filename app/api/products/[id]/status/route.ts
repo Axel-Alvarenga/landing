@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
 import { getSubscriptionInfo } from "@/lib/subscription";
 
+type DeactivateDuration = "30m" | "today" | "indefinite";
+
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -60,10 +62,40 @@ export async function PATCH(
       );
     }
 
+    let inactiveUntil: Date | null = null;
+
+    if (!body.isActive) {
+      const duration: DeactivateDuration = body.duration || "indefinite";
+
+      if (duration === "30m") {
+        inactiveUntil = new Date(Date.now() + 30 * 60 * 1000);
+      } else if (duration === "today") {
+        if (
+          typeof body.until === "string" &&
+          !Number.isNaN(Date.parse(body.until))
+        ) {
+          inactiveUntil = new Date(body.until);
+        } else {
+          const endOfDay = new Date();
+          endOfDay.setHours(23, 59, 59, 999);
+          inactiveUntil = endOfDay;
+        }
+      } else {
+        inactiveUntil = null;
+      }
+    }
+
     const updated = await prisma.product.update({
       where: { id },
-      data: { isActive: body.isActive },
-      select: { id: true, isActive: true },
+      data: {
+        isActive: body.isActive,
+        inactiveUntil,
+      },
+      select: {
+        id: true,
+        isActive: true,
+        inactiveUntil: true,
+      },
     });
 
     return NextResponse.json(updated);

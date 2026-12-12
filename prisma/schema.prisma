@@ -52,6 +52,7 @@ model Product {
   imageUrl          String?
   category          String?
   isActive          Boolean                   @default(true)
+  inactiveUntil     DateTime?
 
   storeId           String
   store             Store                     @relation(fields: [storeId], references: [id], onDelete: Cascade)

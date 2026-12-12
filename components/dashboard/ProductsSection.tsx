@@ -2,6 +2,8 @@
 
 import { Fragment, useState, useMemo, useRef } from "react";
 
+type DeactivateDuration = "30m" | "today" | "indefinite";
+
 interface ProductsSectionProps {
   products: any[];
   customFields: any[];
@@ -10,7 +12,11 @@ interface ProductsSectionProps {
   onDelete: (id: string) => void;
   onUpdateStock: (id: string, delta: number) => void;
   isUpdatingStock: string | null;
-  onToggleStatus: (id: string, nextStatus: boolean) => void;
+  onToggleStatus: (
+    id: string,
+    nextStatus: boolean,
+    duration?: DeactivateDuration
+  ) => void;
   isTogglingStatus: string | null;
   onImportCSV: (e: React.ChangeEvent<HTMLInputElement>) => void;
   isImporting: boolean;
@@ -32,6 +38,7 @@ export function ProductsSection({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [productToDeactivate, setProductToDeactivate] = useState<any | null>(null);
   const itemsPerPage = 10;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -43,7 +50,10 @@ export function ProductsSection({
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedProducts = filteredProducts.slice(startIndex, startIndex + itemsPerPage);
+  const paginatedProducts = filteredProducts.slice(
+    startIndex,
+    startIndex + itemsPerPage
+  );
 
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
@@ -73,6 +83,34 @@ export function ProductsSection({
     return value;
   };
 
+  const isProductCurrentlyActive = (product: any) => {
+    if (product.isActive !== false) return true;
+    if (product.inactiveUntil) {
+      return new Date(product.inactiveUntil).getTime() <= Date.now();
+    }
+    return false;
+  };
+
+  const formatInactiveLabel = (product: any) => {
+    if (!product.inactiveUntil) return null;
+    const until = new Date(product.inactiveUntil);
+    if (Number.isNaN(until.getTime()) || until.getTime() <= Date.now()) {
+      return null;
+    }
+    const timeStr = until.toLocaleTimeString("es-PY", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    return `Vuelve ${timeStr}`;
+  };
+
+  const handleConfirmDeactivate = (duration: DeactivateDuration) => {
+    if (!productToDeactivate) return;
+    const targetId = productToDeactivate.id;
+    setProductToDeactivate(null);
+    onToggleStatus(targetId, false, duration);
+  };
+
   const handleDownloadTemplate = () => {
     const baseColumns = ["nombre", "precio", "stock", "categoria"];
     const customColumns = customFields.map((f) => f.name.toLowerCase());
@@ -89,7 +127,9 @@ export function ProductsSection({
 
     const csvContent = `${headers}\n${exampleValues}`;
 
-    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -101,6 +141,82 @@ export function ProductsSection({
 
   return (
     <div className="space-y-4">
+      {productToDeactivate && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => setProductToDeactivate(null)}
+        >
+          <div
+            className="w-full max-w-md bg-[#15181e] border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="text-lg font-bold text-white">
+                Desactivar producto
+              </h3>
+              <p className="text-sm text-slate-400 mt-1">
+                ¿Por cuánto tiempo querés ocultar{" "}
+                <span className="text-white font-medium">
+                  {productToDeactivate.name}
+                </span>{" "}
+                de tu tienda?
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => handleConfirmDeactivate("30m")}
+                className="w-full text-left p-3.5 rounded-xl bg-[#1a1e26] border border-slate-800 hover:border-emerald-500/50 hover:bg-[#1f242e] transition group"
+              >
+                <p className="text-sm font-semibold text-white group-hover:text-emerald-400 transition">
+                  ⏱ Desactivar por 30 minutos
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Se volverá a mostrar automáticamente pasados 30 minutos.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleConfirmDeactivate("today")}
+                className="w-full text-left p-3.5 rounded-xl bg-[#1a1e26] border border-slate-800 hover:border-emerald-500/50 hover:bg-[#1f242e] transition group"
+              >
+                <p className="text-sm font-semibold text-white group-hover:text-emerald-400 transition">
+                  📅 Desactivar por hoy
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Permanecerá oculto hasta las 23:59 de hoy y volverá mañana.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleConfirmDeactivate("indefinite")}
+                className="w-full text-left p-3.5 rounded-xl bg-[#1a1e26] border border-slate-800 hover:border-amber-500/50 hover:bg-[#1f242e] transition group"
+              >
+                <p className="text-sm font-semibold text-white group-hover:text-amber-400 transition">
+                  ⏸ Desactivar hasta que lo vuelva a activar
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  No se mostrará en la tienda hasta que lo actives manualmente.
+                </p>
+              </button>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setProductToDeactivate(null)}
+                className="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 rounded-lg hover:bg-slate-700 transition"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="relative">
         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">
           🔍
@@ -119,7 +235,8 @@ export function ProductsSection({
           <div>
             <h2 className="text-xl font-bold text-white">Tus Productos</h2>
             <p className="text-xs text-slate-400 mt-1">
-              Mostrando {paginatedProducts.length} de {filteredProducts.length} productos
+              Mostrando {paginatedProducts.length} de {filteredProducts.length}{" "}
+              productos
             </p>
           </div>
 
@@ -192,13 +309,16 @@ export function ProductsSection({
                     (p.customFieldValues || []).length > 0;
                   const isUpdatingThis = isUpdatingStock === p.id;
                   const isTogglingThis = isTogglingStatus === p.id;
-                  const isActive = p.isActive !== false;
+                  const isActive = isProductCurrentlyActive(p);
+                  const inactiveLabel = !isActive
+                    ? formatInactiveLabel(p)
+                    : null;
 
                   return (
                     <Fragment key={p.id}>
                       <tr
                         className={`hover:bg-[#1a1e26]/50 transition ${
-                          !isActive ? "opacity-60" : ""
+                          !isActive ? "opacity-65" : ""
                         }`}
                       >
                         <td className="px-2 py-4">
@@ -283,34 +403,47 @@ export function ProductsSection({
                         </td>
 
                         <td className="px-4 md:px-6 py-4">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={isActive}
-                            disabled={isTogglingThis}
-                            onClick={() => onToggleStatus(p.id, !isActive)}
-                            title={
-                              isActive
-                                ? "Visible en tienda (clic para ocultar)"
-                                : "Oculto en tienda (clic para mostrar)"
-                            }
-                            className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium transition disabled:opacity-50 ${
-                              isActive
-                                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25"
-                                : "bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700"
-                            }`}
-                          >
-                            <span
-                              className={`w-2 h-2 rounded-full ${
-                                isActive ? "bg-emerald-400" : "bg-slate-500"
+                          <div className="flex flex-col items-start gap-1">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isActive}
+                              disabled={isTogglingThis}
+                              onClick={() => {
+                                if (isActive) {
+                                  setProductToDeactivate(p);
+                                } else {
+                                  onToggleStatus(p.id, true);
+                                }
+                              }}
+                              title={
+                                isActive
+                                  ? "Visible en tienda (clic para desactivar)"
+                                  : "Oculto en tienda (clic para volver a activar)"
+                              }
+                              className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium transition disabled:opacity-50 ${
+                                isActive
+                                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25"
+                                  : "bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700"
                               }`}
-                            />
-                            {isTogglingThis
-                              ? "..."
-                              : isActive
-                              ? "Activo"
-                              : "Inactivo"}
-                          </button>
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full ${
+                                  isActive ? "bg-emerald-400" : "bg-slate-500"
+                                }`}
+                              />
+                              {isTogglingThis
+                                ? "..."
+                                : isActive
+                                ? "Activo"
+                                : "Inactivo"}
+                            </button>
+                            {inactiveLabel && (
+                              <span className="text-[11px] text-slate-500 pl-1">
+                                {inactiveLabel}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="px-4 md:px-6 py-4 text-right">
@@ -379,7 +512,9 @@ export function ProductsSection({
               Página {currentPage} de {totalPages}
             </span>
             <button
-              onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+              onClick={() =>
+                setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+              }
               disabled={currentPage === totalPages}
               className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 disabled:opacity-50"
             >

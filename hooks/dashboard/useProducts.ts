@@ -7,6 +7,7 @@ import { useDialog } from "@/lib/dialog-context";
 import type { ToastType } from "./useToast";
 
 type ShowToast = (message: string, type?: ToastType) => void;
+export type DeactivateDuration = "30m" | "today" | "indefinite";
 
 interface UseProductsArgs {
   store: any;
@@ -215,11 +216,24 @@ export function useProducts({
     }
   };
 
-  const handleToggleProductStatus = async (productId: string, nextStatus: boolean) => {
+  const handleToggleProductStatus = async (
+    productId: string,
+    nextStatus: boolean,
+    duration?: DeactivateDuration
+  ) => {
     setIsTogglingStatus(productId);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session) throw new Error("Sesión expirada");
+
+      let until: string | undefined;
+      if (!nextStatus && duration === "today") {
+        const endOfDay = new Date();
+        endOfDay.setHours(23, 59, 59, 999);
+        until = endOfDay.toISOString();
+      }
 
       const res = await fetch(`/api/products/${productId}/status`, {
         method: "PATCH",
@@ -227,20 +241,33 @@ export function useProducts({
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ isActive: nextStatus }),
+        body: JSON.stringify({
+          isActive: nextStatus,
+          duration,
+          until,
+        }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al actualizar estado");
 
       setProducts((prev) =>
-        prev.map((p) => (p.id === productId ? { ...p, isActive: data.isActive } : p))
+        prev.map((p) =>
+          p.id === productId
+            ? { ...p, isActive: data.isActive, inactiveUntil: data.inactiveUntil }
+            : p
+        )
       );
-      showToast(
-        data.isActive
-          ? "Producto visible en la tienda"
-          : "Producto oculto de la tienda"
-      );
+
+      if (data.isActive) {
+        showToast("Producto visible en la tienda");
+      } else if (duration === "30m") {
+        showToast("Producto oculto por 30 minutos");
+      } else if (duration === "today") {
+        showToast("Producto oculto por el resto de hoy");
+      } else {
+        showToast("Producto oculto hasta que lo vuelvas a activar");
+      }
     } catch (error) {
       showToast(
         error instanceof Error ? error.message : "Error al cambiar estado",

@@ -10,6 +10,20 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const now = new Date();
+
+    // Reactivar automáticamente los productos cuya pausa temporal ya expiró
+    await prisma.product.updateMany({
+      where: {
+        store: { slug },
+        isActive: false,
+        inactiveUntil: { lte: now },
+      },
+      data: {
+        isActive: true,
+        inactiveUntil: null,
+      },
+    });
 
     const store = await prisma.store.findUnique({
       where: { slug },
