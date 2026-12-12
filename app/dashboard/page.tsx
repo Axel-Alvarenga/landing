@@ -87,6 +87,7 @@ export default function DashboardPage() {
     savingField,
     resetFieldForm,
     handleSaveCustomField,
+    handleQuickUpdateOptions,
     handleEditCustomField,
     handleDeleteCustomField,
   } = useCustomFields({ store, customFields, setCustomFields, showToast });
@@ -214,11 +215,13 @@ export default function DashboardPage() {
         {activeTab === "campos" && (
           <CustomFieldsSection
             customFields={customFields}
+            products={products}
             editingFieldId={editingFieldId}
             fieldForm={fieldForm}
             savingField={savingField}
             onChangeFieldForm={setFieldForm}
             onSave={handleSaveCustomField}
+            onQuickUpdateOptions={handleQuickUpdateOptions}
             onEdit={handleEditCustomField}
             onDelete={(id) =>
               handleDeleteCustomField(id, (deletedId) => {
