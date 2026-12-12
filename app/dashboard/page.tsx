@@ -61,6 +61,8 @@ export default function DashboardPage() {
     isUpdatingStock,
     handleToggleProductStatus,
     isTogglingStatus,
+    handleRenameCategory,
+    isRenamingCategory,
     handleImportCSV,
     isImporting,
   } = useProducts({ store, products, setProducts, customFields, showToast });
@@ -154,7 +156,7 @@ export default function DashboardPage() {
         existingCategories={existingCategories}
         onImageChange={setImageFile}
         onSubmit={handleSaveProduct}
-        onClose={resetForm}
+        onClose={() => resetForm()}
         isUploading={isUploading}
       />
 
@@ -192,8 +194,8 @@ export default function DashboardPage() {
           <ProductsSection
             products={products}
             customFields={customFields}
-            onAdd={() => {
-              resetForm();
+            onAdd={(defaultCategory = "") => {
+              resetForm(defaultCategory);
               setIsAdding(true);
             }}
             onEdit={handleEditClick}
@@ -202,6 +204,8 @@ export default function DashboardPage() {
             isUpdatingStock={isUpdatingStock}
             onToggleStatus={handleToggleProductStatus}
             isTogglingStatus={isTogglingStatus}
+            onRenameCategory={handleRenameCategory}
+            isRenamingCategory={isRenamingCategory}
             onImportCSV={handleImportCSV}
             isImporting={isImporting}
           />

@@ -37,10 +37,11 @@ export function useProducts({
 
   const [isUpdatingStock, setIsUpdatingStock] = useState<string | null>(null);
   const [isTogglingStatus, setIsTogglingStatus] = useState<string | null>(null);
+  const [isRenamingCategory, setIsRenamingCategory] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
 
-  const resetForm = () => {
-    setNewProduct(EMPTY_PRODUCT);
+  const resetForm = (defaultCategory = "") => {
+    setNewProduct({ ...EMPTY_PRODUCT, category: defaultCategory });
     setImageFile(null);
     setEditImageUrl("");
     setEditingProductId(null);
@@ -278,6 +279,60 @@ export function useProducts({
     }
   };
 
+  const handleRenameCategory = async (
+    oldCategory: string,
+    newCategory: string
+  ): Promise<boolean> => {
+    if (!store || !oldCategory.trim() || !newCategory.trim()) return false;
+    const trimmedNew = newCategory.trim();
+    if (oldCategory.trim() === trimmedNew) return true;
+
+    setIsRenamingCategory(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) throw new Error("Sesión expirada");
+
+      const res = await fetch("/api/products/category", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          storeId: store.id,
+          oldCategory: oldCategory.trim(),
+          newCategory: trimmedNew,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Error al renombrar categoría");
+
+      setProducts((prev) =>
+        prev.map((p) => {
+          const currentCat = (p.category || "General").trim();
+          if (currentCat === oldCategory.trim()) {
+            return { ...p, category: data.newCategory };
+          }
+          return p;
+        })
+      );
+
+      showToast(`Categoría actualizada a "${data.newCategory}"`);
+      return true;
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "Error al renombrar categoría",
+        "error"
+      );
+      return false;
+    } finally {
+      setIsRenamingCategory(false);
+    }
+  };
+
   const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !store) return;
@@ -379,6 +434,8 @@ export function useProducts({
     isUpdatingStock,
     handleToggleProductStatus,
     isTogglingStatus,
+    handleRenameCategory,
+    isRenamingCategory,
     handleImportCSV,
     isImporting,
   };
