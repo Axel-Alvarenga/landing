@@ -1,7 +1,16 @@
 "use client";
 
 import { Fragment, useState, useMemo, useRef, useEffect } from "react";
-import { Pencil, ChevronRight, Plus, Search, ImageOff } from "lucide-react";
+import {
+  Pencil,
+  ChevronRight,
+  ChevronDown,
+  Plus,
+  Search,
+  ImageOff,
+  SlidersHorizontal,
+  MoreVertical,
+} from "lucide-react";
 
 type DeactivateDuration = "30m" | "today" | "indefinite";
 
@@ -43,16 +52,19 @@ export function ProductsSection({
   isImporting,
 }: ProductsSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORIES_KEY);
+  const [mobileExpandedCategory, setMobileExpandedCategory] = useState<string | null>(null);
   const [localCategories, setLocalCategories] = useState<string[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [onlyInactiveFilter, setOnlyInactiveFilter] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Modales
   const [productToDeactivate, setProductToDeactivate] = useState<any | null>(null);
   const [isNewCategoryModalOpen, setIsNewCategoryModalOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
-  const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
+  const [renameTargetCategory, setRenameTargetCategory] = useState<string | null>(null);
   const [renameCategoryValue, setRenameCategoryValue] = useState("");
 
   const itemsPerPage = 10;
@@ -66,7 +78,6 @@ export function ProductsSection({
     return false;
   };
 
-  // Lista unificada de categorías (reales + creadas localmente sin productos aún)
   const categoriesSummary = useMemo(() => {
     const map = new Map<string, { name: string; total: number; inactive: number }>();
 
@@ -90,7 +101,6 @@ export function ProductsSection({
     return Array.from(map.values());
   }, [products, localCategories]);
 
-  // Si la categoría seleccionada deja de existir, volver a "Todas"
   useEffect(() => {
     if (
       selectedCategory !== ALL_CATEGORIES_KEY &&
@@ -105,6 +115,7 @@ export function ProductsSection({
     [products]
   );
 
+  // Productos filtrados para escritorio
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       const catName = (p.category || "General").trim() || "General";
@@ -113,9 +124,10 @@ export function ProductsSection({
       const matchesSearch = p.name
         .toLowerCase()
         .includes(searchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
+      const matchesStatus = !onlyInactiveFilter || !isProductCurrentlyActive(p);
+      return matchesCategory && matchesSearch && matchesStatus;
     });
-  }, [products, selectedCategory, searchQuery]);
+  }, [products, selectedCategory, searchQuery, onlyInactiveFilter]);
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -191,32 +203,33 @@ export function ProductsSection({
       prev.includes(clean) ? prev : [...prev, clean]
     );
     setSelectedCategory(clean);
+    setMobileExpandedCategory(clean);
     setNewCategoryName("");
     setIsNewCategoryModalOpen(false);
     setCurrentPage(1);
   };
 
-  const handleOpenRenameModal = () => {
-    if (selectedCategory === ALL_CATEGORIES_KEY) return;
-    setRenameCategoryValue(selectedCategory);
-    setIsRenameModalOpen(true);
+  const openRenameForCategory = (categoryName: string) => {
+    if (!categoryName || categoryName === ALL_CATEGORIES_KEY) return;
+    setRenameTargetCategory(categoryName);
+    setRenameCategoryValue(categoryName);
   };
 
   const handleConfirmRename = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedCategory === ALL_CATEGORIES_KEY) return;
-    const oldName = selectedCategory;
+    if (!renameTargetCategory) return;
+    const oldName = renameTargetCategory;
     const nextName = renameCategoryValue.trim();
     if (!nextName) return;
 
     const currentCatInfo = categoriesSummary.find((c) => c.name === oldName);
-    // Si es una categoría local sin productos todavía, solo la renombramos localmente
     if (currentCatInfo && currentCatInfo.total === 0) {
       setLocalCategories((prev) =>
         prev.map((c) => (c === oldName ? nextName : c))
       );
-      setSelectedCategory(nextName);
-      setIsRenameModalOpen(false);
+      if (selectedCategory === oldName) setSelectedCategory(nextName);
+      if (mobileExpandedCategory === oldName) setMobileExpandedCategory(nextName);
+      setRenameTargetCategory(null);
       return;
     }
 
@@ -225,8 +238,9 @@ export function ProductsSection({
       setLocalCategories((prev) =>
         prev.map((c) => (c === oldName ? nextName : c))
       );
-      setSelectedCategory(nextName);
-      setIsRenameModalOpen(false);
+      if (selectedCategory === oldName) setSelectedCategory(nextName);
+      if (mobileExpandedCategory === oldName) setMobileExpandedCategory(nextName);
+      setRenameTargetCategory(null);
     }
   };
 
@@ -260,8 +274,193 @@ export function ProductsSection({
       ? "Todos los productos"
       : selectedCategory;
 
+  // Renderizado reutilizable de cada tarjeta de producto (usado en móvil y desktop)
+  const renderProductRow = (p: any, showCategoryBadge = false) => {
+    const isExpanded = expandedId === p.id;
+    const filledCustomFields = (p.customFieldValues || []).filter(
+      (v: any) => v.value && v.value.trim() !== ""
+    );
+    const hasCustomFields =
+      customFields.length > 0 && filledCustomFields.length > 0;
+    const isUpdatingThis = isUpdatingStock === p.id;
+    const isTogglingThis = isTogglingStatus === p.id;
+    const isActive = isProductCurrentlyActive(p);
+    const inactiveLabel = !isActive ? formatInactiveLabel(p) : null;
+
+    return (
+      <div
+        key={p.id}
+        className={`p-4 md:p-5 hover:bg-[#1a1e26]/40 transition ${
+          !isActive ? "opacity-65" : ""
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Izquierda: Miniatura + Info + Opciones */}
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#0f1115] border border-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
+              {p.imageUrl ? (
+                <img
+                  src={p.imageUrl}
+                  alt={p.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <ImageOff className="w-5 h-5 text-slate-600" />
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-bold text-white text-sm sm:text-base leading-snug">
+                    {p.name}
+                  </h3>
+                  {showCategoryBadge && (
+                    <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">
+                      {p.category || "General"}
+                    </span>
+                  )}
+                </div>
+
+                {/* Stock inline */}
+                <div className="flex items-center gap-2 mt-1.5">
+                  <span className="text-xs text-slate-400">Stock:</span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateStock(p.id, -1)}
+                    disabled={p.stock <= 0 || isUpdatingThis}
+                    className="w-5 h-5 rounded bg-slate-800 text-white flex items-center justify-center hover:bg-slate-700 disabled:opacity-40 text-xs font-bold transition"
+                  >
+                    -
+                  </button>
+                  <span
+                    className={`text-xs font-semibold min-w-[20px] text-center ${
+                      isUpdatingThis
+                        ? "text-slate-500 animate-pulse"
+                        : "text-slate-200"
+                    }`}
+                  >
+                    {p.stock}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateStock(p.id, 1)}
+                    disabled={isUpdatingThis}
+                    className="w-5 h-5 rounded bg-slate-800 text-white flex items-center justify-center hover:bg-slate-700 disabled:opacity-40 text-xs font-bold transition"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              {/* Píldora "Ver opciones" */}
+              <div>
+                {hasCustomFields ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(p.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1a1e26] border border-slate-700 text-xs font-medium text-slate-200 hover:border-emerald-500/50 hover:text-emerald-400 transition"
+                  >
+                    {isExpanded ? "Ocultar opciones" : "Ver opciones"}
+                  </button>
+                ) : (
+                  <span className="text-xs text-slate-500">Sin opciones</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Derecha: Switch arriba + Acciones y Precio abajo */}
+          <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/60">
+            <div className="flex items-center gap-2">
+              {inactiveLabel && (
+                <span className="text-[11px] text-amber-400/90 font-medium">
+                  {inactiveLabel}
+                </span>
+              )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isActive}
+                disabled={isTogglingThis}
+                onClick={() => {
+                  if (isActive) {
+                    setProductToDeactivate(p);
+                  } else {
+                    onToggleStatus(p.id, true);
+                  }
+                }}
+                title={
+                  isActive
+                    ? "Activo en tienda (clic para desactivar)"
+                    : "Inactivo en tienda (clic para activar)"
+                }
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 ${
+                  isActive ? "bg-emerald-500" : "bg-slate-700"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                    isActive ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onEdit(p)}
+                className="px-2.5 py-1 rounded-full border border-blue-400/40 text-blue-400 hover:bg-blue-400/10 text-xs font-semibold transition"
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(p.id)}
+                className="px-2.5 py-1 rounded-full border border-red-400/40 text-red-400 hover:bg-red-400/10 text-xs font-semibold transition"
+              >
+                Borrar
+              </button>
+              <span className="text-sm md:text-base font-bold text-slate-100 pl-1">
+                {formatPricePYG(p.price)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Panel desplegable de campos personalizados */}
+        {isExpanded && hasCustomFields && (
+          <div className="mt-4 pt-3 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {customFields.map((field) => (
+              <div
+                key={field.id}
+                className="bg-[#0f1115] border border-slate-800 rounded-lg p-2.5"
+              >
+                <p className="text-[10px] uppercase tracking-wide text-slate-500 font-bold">
+                  {field.name}
+                </p>
+                <p className="text-xs text-slate-200 mt-0.5 break-words">
+                  {formatFieldValue(field, getFieldValue(p, field.id))}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4">
+      <input
+        type="file"
+        accept=".csv"
+        ref={fileInputRef}
+        onChange={onImportCSV}
+        className="hidden"
+      />
+
       {/* Modal 1: Desactivar producto (3 opciones) */}
       {productToDeactivate && (
         <div
@@ -392,10 +591,10 @@ export function ProductsSection({
       )}
 
       {/* Modal 3: Renombrar categoría */}
-      {isRenameModalOpen && (
+      {renameTargetCategory && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-          onClick={() => setIsRenameModalOpen(false)}
+          onClick={() => setRenameTargetCategory(null)}
         >
           <form
             onSubmit={handleConfirmRename}
@@ -428,7 +627,7 @@ export function ProductsSection({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setIsRenameModalOpen(false)}
+                onClick={() => setRenameTargetCategory(null)}
                 className="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 rounded-lg hover:bg-slate-700 transition"
               >
                 Cancelar
@@ -445,20 +644,82 @@ export function ProductsSection({
         </div>
       )}
 
-      {/* Barra superior de búsqueda e importación CSV */}
-      <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+      {/* BARRA SUPERIOR: Buscador + Filtro + Menú CSV */}
+      <div className="flex items-center gap-2.5">
         <div className="relative flex-1">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
             type="text"
-            placeholder="Buscar producto por nombre..."
+            placeholder="Buscar..."
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
-            className="w-full bg-[#15181e] border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-white text-sm outline-none focus:border-emerald-500 transition"
+            className="w-full bg-[#15181e] border border-slate-800 rounded-full pl-10 pr-4 py-2.5 text-white text-sm outline-none focus:border-emerald-500 transition"
           />
         </div>
 
-        <div className="flex items-center justify-end gap-3">
+        {/* Botón de filtro: Solo inactivos */}
+        <button
+          type="button"
+          onClick={() => {
+            setOnlyInactiveFilter((prev) => !prev);
+            setCurrentPage(1);
+          }}
+          title={
+            onlyInactiveFilter
+              ? "Mostrando solo desactivados (clic para ver todos)"
+              : "Filtrar solo desactivados"
+          }
+          className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition ${
+            onlyInactiveFilter
+              ? "bg-emerald-500/15 border-emerald-500 text-emerald-400"
+              : "bg-[#15181e] border-slate-800 text-slate-300 hover:border-slate-700"
+          }`}
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+        </button>
+
+        {/* Menú de acciones extra en móvil (CSV / plantilla) */}
+        <div className="relative lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="w-10 h-10 rounded-full bg-[#15181e] border border-slate-800 text-slate-300 flex items-center justify-center shrink-0"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
+
+          {mobileMenuOpen && (
+            <div
+              className="absolute right-0 mt-2 w-48 bg-[#15181e] border border-slate-800 rounded-xl shadow-2xl py-1.5 z-30"
+              onMouseLeave={() => setMobileMenuOpen(false)}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  fileInputRef.current?.click();
+                }}
+                disabled={isImporting}
+                className="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-200 hover:bg-[#1a1e26]"
+              >
+                {isImporting ? "Importando..." : "⬆ Importar CSV"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleDownloadTemplate();
+                }}
+                className="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-400 hover:bg-[#1a1e26]"
+              >
+                Descargar plantilla CSV
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Botones CSV visibles directo en escritorio */}
+        <div className="hidden lg:flex items-center gap-3 pl-1">
           <button
             type="button"
             onClick={handleDownloadTemplate}
@@ -466,15 +727,6 @@ export function ProductsSection({
           >
             Descargar plantilla
           </button>
-
-          <input
-            type="file"
-            accept=".csv"
-            ref={fileInputRef}
-            onChange={onImportCSV}
-            className="hidden"
-          />
-
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -486,8 +738,154 @@ export function ProductsSection({
         </div>
       </div>
 
-      {/* Layout Maestro-Detalle (Categorías izquierda + Productos derecha) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      {onlyInactiveFilter && (
+        <div className="flex items-center justify-between bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2 text-xs text-amber-300">
+          <span>Mostrando únicamente productos desactivados</span>
+          <button
+            type="button"
+            onClick={() => setOnlyInactiveFilter(false)}
+            className="underline font-semibold"
+          >
+            Quitar filtro
+          </button>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* VISTA MÓVIL (< lg): Acordeón vertical de categorías como en captura   */}
+      {/* ===================================================================== */}
+      <div className="lg:hidden space-y-3">
+        <button
+          type="button"
+          onClick={() => setIsNewCategoryModalOpen(true)}
+          className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-[#15181e] border border-emerald-500/40 text-emerald-400 font-bold text-sm hover:bg-emerald-500/10 transition"
+        >
+          <Plus className="w-4 h-4" />
+          Agregar una categoría
+        </button>
+
+        {categoriesSummary.length === 0 ? (
+          <div className="bg-[#15181e] border border-slate-800 rounded-2xl p-8 text-center space-y-3">
+            <p className="text-sm text-slate-400">
+              Todavía no tenés categorías ni productos creados.
+            </p>
+            <button
+              type="button"
+              onClick={() => onAdd("")}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-500 text-black font-bold text-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Agregar primer producto
+            </button>
+          </div>
+        ) : (
+          categoriesSummary.map((cat) => {
+            const catProducts = products.filter((p) => {
+              const pCat = (p.category || "General").trim() || "General";
+              const matchesCat = pCat === cat.name;
+              const matchesSearch = p.name
+                .toLowerCase()
+                .includes(searchQuery.toLowerCase());
+              const matchesStatus =
+                !onlyInactiveFilter || !isProductCurrentlyActive(p);
+              return matchesCat && matchesSearch && matchesStatus;
+            });
+
+            // Si hay búsqueda o filtro activo, ocultar categorías sin coincidencias
+            if ((searchQuery.trim() !== "" || onlyInactiveFilter) && catProducts.length === 0) {
+              return null;
+            }
+
+            const isOpen =
+              mobileExpandedCategory === cat.name ||
+              searchQuery.trim() !== "" ||
+              onlyInactiveFilter;
+
+            return (
+              <div
+                key={cat.name}
+                className={`bg-[#15181e] border rounded-2xl overflow-hidden transition ${
+                  isOpen ? "border-emerald-500/50" : "border-slate-800"
+                }`}
+              >
+                {/* Cabecera de la tarjeta de categoría en móvil */}
+                <div className="flex items-center justify-between p-4 gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMobileExpandedCategory((prev) =>
+                        prev === cat.name ? null : cat.name
+                      )
+                    }
+                    className="flex items-center gap-3 flex-1 min-w-0 text-left"
+                  >
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                        isOpen ? "rotate-180 text-emerald-400" : ""
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-base font-bold text-white truncate">
+                        {cat.name}
+                      </p>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {cat.total} {cat.total === 1 ? "Producto" : "Productos"}
+                      </p>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {cat.inactive > 0 && (
+                      <span className="w-6 h-6 rounded-full bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center">
+                        {cat.inactive}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => openRenameForCategory(cat.name)}
+                      title="Renombrar categoría"
+                      className="w-8 h-8 rounded-full bg-[#1a1e26] border border-slate-700 text-slate-300 hover:text-emerald-400 flex items-center justify-center transition"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Contenido desplegado de la categoría en móvil */}
+                {isOpen && (
+                  <div className="border-t border-slate-800/80 bg-[#12151b]">
+                    <div className="p-3 border-b border-slate-800/60 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => onAdd(cat.name)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 font-bold text-xs hover:bg-emerald-500 hover:text-black transition"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Agregar un producto en {cat.name}
+                      </button>
+                    </div>
+
+                    {catProducts.length === 0 ? (
+                      <p className="p-6 text-center text-xs text-slate-500">
+                        Sin productos en esta categoría todavía.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-slate-800/80">
+                        {catProducts.map((p) => renderProductRow(p, false))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* ===================================================================== */}
+      {/* VISTA ESCRITORIO (lg+): Maestro-Detalle 2 columnas                    */}
+      {/* ===================================================================== */}
+      <div className="hidden lg:grid lg:grid-cols-12 gap-5 items-start">
         {/* COLUMNA IZQUIERDA: CATEGORÍAS */}
         <aside className="lg:col-span-4 xl:col-span-3 space-y-2.5">
           <button
@@ -499,7 +897,6 @@ export function ProductsSection({
             Agregar una categoría
           </button>
 
-          {/* Tarjeta "Todas las categorías" */}
           <button
             type="button"
             onClick={() => handleSelectCategory(ALL_CATEGORIES_KEY)}
@@ -544,8 +941,7 @@ export function ProductsSection({
             </div>
           </button>
 
-          {/* Tarjetas por cada categoría */}
-          <div className="flex lg:flex-col gap-2.5 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+          <div className="space-y-2.5">
             {categoriesSummary.map((cat) => {
               const isSelected = selectedCategory === cat.name;
               return (
@@ -553,7 +949,7 @@ export function ProductsSection({
                   key={cat.name}
                   type="button"
                   onClick={() => handleSelectCategory(cat.name)}
-                  className={`min-w-[210px] lg:min-w-0 w-full flex items-center justify-between p-4 rounded-xl border text-left transition ${
+                  className={`w-full flex items-center justify-between p-4 rounded-xl border text-left transition ${
                     isSelected
                       ? "bg-[#15181e] border-emerald-500 shadow-[0_0_0_1px_rgba(16,185,129,0.35)]"
                       : "bg-[#15181e] border-slate-800 hover:border-slate-700"
@@ -595,8 +991,7 @@ export function ProductsSection({
 
         {/* PANEL DERECHO: PRODUCTOS DE LA CATEGORÍA SELECCIONADA */}
         <section className="lg:col-span-8 xl:col-span-9 bg-[#15181e] border border-slate-800 rounded-2xl overflow-hidden">
-          {/* Header del panel derecho */}
-          <div className="p-5 md:p-6 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-5 md:p-6 border-b border-slate-800 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <h2 className="text-xl font-bold text-white">
                 {activeCategoryTitle}
@@ -605,7 +1000,7 @@ export function ProductsSection({
               {selectedCategory !== ALL_CATEGORIES_KEY && (
                 <button
                   type="button"
-                  onClick={handleOpenRenameModal}
+                  onClick={() => openRenameForCategory(selectedCategory)}
                   title="Renombrar categoría"
                   className="w-8 h-8 rounded-full bg-[#1a1e26] border border-slate-700 text-slate-300 hover:text-emerald-400 hover:border-emerald-500/50 flex items-center justify-center transition"
                 >
@@ -630,17 +1025,16 @@ export function ProductsSection({
             </button>
           </div>
 
-          {/* Lista de tarjetas de producto */}
           {paginatedProducts.length === 0 ? (
             <div className="p-12 text-center space-y-3">
               <p className="text-slate-400 text-sm">
-                {searchQuery
-                  ? "No se encontraron productos con ese nombre."
+                {searchQuery || onlyInactiveFilter
+                  ? "No se encontraron productos con ese filtro."
                   : selectedCategory === ALL_CATEGORIES_KEY
                   ? "Todavía no tenés productos creados."
                   : `No hay productos en "${selectedCategory}" todavía.`}
               </p>
-              {!searchQuery && (
+              {!searchQuery && !onlyInactiveFilter && (
                 <button
                   type="button"
                   onClick={() =>
@@ -659,199 +1053,12 @@ export function ProductsSection({
             </div>
           ) : (
             <div className="divide-y divide-slate-800/80">
-              {paginatedProducts.map((p) => {
-                const isExpanded = expandedId === p.id;
-                const filledCustomFields = (p.customFieldValues || []).filter(
-                  (v: any) => v.value && v.value.trim() !== ""
-                );
-                const hasCustomFields =
-                  customFields.length > 0 && filledCustomFields.length > 0;
-                const isUpdatingThis = isUpdatingStock === p.id;
-                const isTogglingThis = isTogglingStatus === p.id;
-                const isActive = isProductCurrentlyActive(p);
-                const inactiveLabel = !isActive ? formatInactiveLabel(p) : null;
-
-                return (
-                  <Fragment key={p.id}>
-                    <div
-                      className={`p-4 md:p-5 hover:bg-[#1a1e26]/40 transition ${
-                        !isActive ? "opacity-65" : ""
-                      }`}
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        {/* Izquierda: Miniatura + Info + Opciones */}
-                        <div className="flex items-start gap-4 min-w-0">
-                          {/* Miniatura cuadrada */}
-                          <div className="w-16 h-16 rounded-xl bg-[#0f1115] border border-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
-                            {p.imageUrl ? (
-                              <img
-                                src={p.imageUrl}
-                                alt={p.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <ImageOff className="w-5 h-5 text-slate-600" />
-                            )}
-                          </div>
-
-                          {/* Nombre, stock y píldora de opciones */}
-                          <div className="min-w-0 flex-1 space-y-2">
-                            <div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="font-bold text-white text-base leading-snug">
-                                  {p.name}
-                                </h3>
-                                {selectedCategory === ALL_CATEGORIES_KEY && (
-                                  <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">
-                                    {p.category || "General"}
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Control de Stock inline */}
-                              <div className="flex items-center gap-2 mt-1.5">
-                                <span className="text-xs text-slate-400">
-                                  Stock:
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => onUpdateStock(p.id, -1)}
-                                  disabled={p.stock <= 0 || isUpdatingThis}
-                                  className="w-5 h-5 rounded bg-slate-800 text-white flex items-center justify-center hover:bg-slate-700 disabled:opacity-40 text-xs font-bold transition"
-                                >
-                                  -
-                                </button>
-                                <span
-                                  className={`text-xs font-semibold min-w-[20px] text-center ${
-                                    isUpdatingThis
-                                      ? "text-slate-500 animate-pulse"
-                                      : "text-slate-200"
-                                  }`}
-                                >
-                                  {p.stock}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => onUpdateStock(p.id, 1)}
-                                  disabled={isUpdatingThis}
-                                  className="w-5 h-5 rounded bg-slate-800 text-white flex items-center justify-center hover:bg-slate-700 disabled:opacity-40 text-xs font-bold transition"
-                                >
-                                  +
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Píldora "Ver opciones" o texto "Sin opciones" */}
-                            <div>
-                              {hasCustomFields ? (
-                                <button
-                                  type="button"
-                                  onClick={() => toggleExpand(p.id)}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1a1e26] border border-slate-700 text-xs font-medium text-slate-200 hover:border-emerald-500/50 hover:text-emerald-400 transition"
-                                >
-                                  {isExpanded
-                                    ? "Ocultar opciones"
-                                    : "Ver opciones"}
-                                </button>
-                              ) : (
-                                <span className="text-xs text-slate-500">
-                                  Sin opciones
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Derecha: Switch arriba + Acciones y Precio abajo */}
-                        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/60">
-                          {/* Switch Activo / Inactivo estilo toggle */}
-                          <div className="flex items-center gap-2">
-                            {inactiveLabel && (
-                              <span className="text-[11px] text-amber-400/90 font-medium">
-                                {inactiveLabel}
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={isActive}
-                              disabled={isTogglingThis}
-                              onClick={() => {
-                                if (isActive) {
-                                  setProductToDeactivate(p);
-                                } else {
-                                  onToggleStatus(p.id, true);
-                                }
-                              }}
-                              title={
-                                isActive
-                                  ? "Activo en tienda (clic para desactivar)"
-                                  : "Inactivo en tienda (clic para activar)"
-                              }
-                              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 ${
-                                isActive ? "bg-emerald-500" : "bg-slate-700"
-                              }`}
-                            >
-                              <span
-                                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                                  isActive ? "translate-x-6" : "translate-x-1"
-                                }`}
-                              />
-                            </button>
-                          </div>
-
-                          {/* Botones de acción + Precio */}
-                          <div className="flex items-center gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() => onEdit(p)}
-                              className="px-3 py-1 rounded-full border border-blue-400/40 text-blue-400 hover:bg-blue-400/10 text-xs font-semibold transition"
-                            >
-                              Editar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onDelete(p.id)}
-                              className="px-3 py-1 rounded-full border border-red-400/40 text-red-400 hover:bg-red-400/10 text-xs font-semibold transition"
-                            >
-                              Borrar
-                            </button>
-                            <span className="text-sm md:text-base font-bold text-slate-100 pl-1">
-                              {formatPricePYG(p.price)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Panel desplegable de opciones / campos personalizados */}
-                      {isExpanded && hasCustomFields && (
-                        <div className="mt-4 pt-3 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                          {customFields.map((field) => (
-                            <div
-                              key={field.id}
-                              className="bg-[#0f1115] border border-slate-800 rounded-lg p-2.5"
-                            >
-                              <p className="text-[10px] uppercase tracking-wide text-slate-500 font-bold">
-                                {field.name}
-                              </p>
-                              <p className="text-xs text-slate-200 mt-0.5 break-words">
-                                {formatFieldValue(
-                                  field,
-                                  getFieldValue(p, field.id)
-                                )}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </Fragment>
-                );
-              })}
+              {paginatedProducts.map((p) =>
+                renderProductRow(p, selectedCategory === ALL_CATEGORIES_KEY)
+              )}
             </div>
           )}
 
-          {/* Paginación */}
           {totalPages > 1 && (
             <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-[#1a1e26]">
               <button
