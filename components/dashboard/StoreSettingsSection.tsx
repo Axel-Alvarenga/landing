@@ -1,5 +1,6 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import { allTemplates } from "@/lib/templates";
 
 interface StoreSettingsSectionProps {
@@ -12,6 +13,7 @@ interface StoreSettingsSectionProps {
   onLogoFileChange: (file: File | null) => void;
   onUploadLogo: () => void;
   onPreviewTemplate: (template: any) => void;
+  onLogout: () => void;
 }
 
 export function StoreSettingsSection({
@@ -24,6 +26,7 @@ export function StoreSettingsSection({
   onLogoFileChange,
   onUploadLogo,
   onPreviewTemplate,
+  onLogout,
 }: StoreSettingsSectionProps) {
   return (
     <div className="space-y-8">
@@ -156,6 +159,25 @@ export function StoreSettingsSection({
             </button>
           ))}
         </div>
+      </div>
+
+      {/* CUENTA Y SESIÓN */}
+      <div className="bg-[#15181e] border border-slate-800 rounded-2xl p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-bold text-white">Sesión de la cuenta</h2>
+          <p className="text-slate-400 text-sm mt-1">
+            Cerrá tu sesión en este dispositivo de forma segura.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onLogout}
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 font-bold text-sm hover:bg-red-500/20 hover:border-red-500/50 transition shrink-0"
+        >
+          <LogOut className="w-4 h-4" />
+          Cerrar Sesión
+        </button>
       </div>
     </div>
   );

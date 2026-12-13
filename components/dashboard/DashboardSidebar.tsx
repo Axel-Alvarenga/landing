@@ -6,7 +6,6 @@ import type { DashboardTab } from "@/hooks/dashboard/useDashboard";
 interface DashboardSidebarProps {
   activeTab: DashboardTab;
   onChangeTab: (tab: DashboardTab) => void;
-  onLogout: () => void;
   pendingOrdersCount?: number;
 }
 
@@ -20,7 +19,6 @@ const TABS: { id: DashboardTab; label: string; icon: string }[] = [
 export function DashboardSidebar({
   activeTab,
   onChangeTab,
-  onLogout,
   pendingOrdersCount = 0,
 }: DashboardSidebarProps) {
   return (
@@ -60,20 +58,13 @@ export function DashboardSidebar({
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-800 space-y-2">
+      <div className="p-4 border-t border-slate-800">
         <Link
           href="/"
-          className="w-full flex items-center justify-center gap-2 bg-[#0f1115] border border-slate-700 text-slate-300 py-2.5 rounded-lg text-sm hover:bg-slate-800"
+          className="w-full flex items-center justify-center gap-2 bg-[#0f1115] border border-slate-700 text-slate-300 py-2.5 rounded-lg text-sm hover:bg-slate-800 transition"
         >
           ← Salir al inicio
         </Link>
-
-        <button
-          onClick={onLogout}
-          className="w-full flex items-center justify-center gap-2 bg-red-500/10 border border-red-500/20 text-red-400 py-2.5 rounded-lg text-sm hover:bg-red-500/20"
-        >
-          Cerrar Sesión
-        </button>
       </div>
     </aside>
   );

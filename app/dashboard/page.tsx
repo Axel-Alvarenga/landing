@@ -168,14 +168,12 @@ export default function DashboardPage() {
       <DashboardSidebar
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        onLogout={handleLogout}
         pendingOrdersCount={pendingOrdersCount}
       />
 
       <MobileNav
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        onLogout={handleLogout}
         pendingOrdersCount={pendingOrdersCount}
       />
 
@@ -307,6 +305,7 @@ export default function DashboardPage() {
             onLogoFileChange={setLogoFile}
             onUploadLogo={handleUploadLogo}
             onPreviewTemplate={setPreviewTemplate}
+            onLogout={handleLogout}
           />
         )}
       </main>
