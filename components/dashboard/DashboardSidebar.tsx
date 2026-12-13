@@ -22,12 +22,12 @@ export function DashboardSidebar({
   pendingOrdersCount = 0,
 }: DashboardSidebarProps) {
   return (
-    <aside className="w-full md:w-64 bg-[#15181e] border-r border-slate-800 flex-col hidden md:flex">
+    <aside className="hidden md:flex md:w-64 md:h-screen md:sticky md:top-0 shrink-0 bg-[#15181e] border-r border-slate-800 flex-col">
       <div className="p-6 border-b border-slate-800">
         <h2 className="text-2xl font-bold text-white tracking-tighter">ARAE</h2>
       </div>
 
-      <nav className="flex-1 p-4 space-y-2">
+      <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
         {TABS.map((tab) => {
           const isProductsGroupActive =
             tab.id === "productos" &&
@@ -58,7 +58,7 @@ export function DashboardSidebar({
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-800">
+      <div className="p-4 border-t border-slate-800 shrink-0">
         <Link
           href="/"
           className="w-full flex items-center justify-center gap-2 bg-[#0f1115] border border-slate-700 text-slate-300 py-2.5 rounded-lg text-sm hover:bg-slate-800 transition"
