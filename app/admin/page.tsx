@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { allTemplates, TEMPLATE_GROUPS } from "@/lib/templates";
 
 type User = {
   id: string;
@@ -15,6 +16,7 @@ type Store = {
   name: string;
   category: string;
   slug: string;
+  template: string;
   userId: string | null;
   whatsapp: string;
   createdAt: string;
@@ -55,12 +57,79 @@ export default function AdminPage() {
   const [confirmAction, setConfirmAction] =
     useState<ConfirmAction | null>(null);
 
+  const [templateModalStore, setTemplateModalStore] = useState<Store | null>(
+    null
+  );
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [templateAdminPassword, setTemplateAdminPassword] = useState("");
+  const [isUpdatingTemplate, setIsUpdatingTemplate] = useState(false);
+
   const showToast = (
     message: string,
     type: "success" | "error" = "success"
   ) => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
+  };
+
+  const openTemplateModal = (store: Store) => {
+    setTemplateModalStore(store);
+    setSelectedTemplateId(store.template || "d2");
+    setTemplateAdminPassword("");
+  };
+
+  const closeTemplateModal = () => {
+    setTemplateModalStore(null);
+    setSelectedTemplateId("");
+    setTemplateAdminPassword("");
+  };
+
+  const handleUpdateTemplate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!templateModalStore) return;
+
+    if (!templateAdminPassword.trim()) {
+      showToast("Ingresá tu contraseña de administrador", "error");
+      return;
+    }
+
+    setIsUpdatingTemplate(true);
+    try {
+      const res = await fetch("/api/admin/stores", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          storeId: templateModalStore.id,
+          action: "change_template",
+          template: selectedTemplateId,
+          adminPassword: templateAdminPassword,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        showToast(data.error || "No se pudo cambiar la plantilla", "error");
+        return;
+      }
+
+      setStores((prev) =>
+        prev.map((s) =>
+          s.id === templateModalStore.id
+            ? { ...s, template: selectedTemplateId }
+            : s
+        )
+      );
+      showToast("Plantilla actualizada correctamente");
+      closeTemplateModal();
+    } catch {
+      showToast("Error de conexión", "error");
+    } finally {
+      setIsUpdatingTemplate(false);
+    }
   };
 
   // Estado de suscripción de una tienda
@@ -749,7 +818,16 @@ Si ya realizaste el pago, puedes ignorar este mensaje.
                           </td>
 
                           <td className="px-6 py-4 text-slate-400">
-                            {store.category}
+                            <p>{store.category}</p>
+                            <p className="text-[11px] text-slate-500 mt-1">
+                              Plantilla:{" "}
+                              <span className="text-slate-300 font-medium">
+                                {allTemplates.find(
+                                  (t) => t.id === store.template
+                                )?.name || store.template}
+                              </span>{" "}
+                              ({store.template})
+                            </p>
                           </td>
 
                           <td className="px-6 py-4 text-slate-400">
@@ -790,6 +868,13 @@ Si ya realizaste el pago, puedes ignorar este mensaje.
                                     Avisar por WhatsApp
                                   </a>
                                 )}
+
+                              <button
+                                onClick={() => openTemplateModal(store)}
+                                className="text-xs bg-purple-500/15 text-purple-300 px-3 py-1.5 rounded border border-purple-500/25 hover:bg-purple-500/25 transition"
+                              >
+                                Plantilla
+                              </button>
 
                               <button
                                 onClick={() =>
@@ -845,6 +930,82 @@ Si ya realizaste el pago, puedes ignorar este mensaje.
           </div>
         )}
       </main>
+
+      {/* MODAL CAMBIAR PLANTILLA */}
+      {templateModalStore && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleUpdateTemplate}
+            className="w-full max-w-md bg-[#15181e] border border-slate-700 rounded-2xl p-6 space-y-5 shadow-2xl"
+          >
+            <div>
+              <h3 className="text-lg font-bold text-white">
+                Cambiar plantilla de tienda
+              </h3>
+              <p className="text-sm text-slate-400 mt-1">
+                {templateModalStore.name} ({templateModalStore.category})
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                Nueva plantilla
+              </label>
+              <select
+                value={selectedTemplateId}
+                onChange={(e) => setSelectedTemplateId(e.target.value)}
+                className="w-full bg-[#0f1115] border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
+              >
+                {TEMPLATE_GROUPS.map((group) => (
+                  <optgroup key={group} label={group}>
+                    {allTemplates
+                      .filter((t) => t.category === group)
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} ({t.id}) —{" "}
+                          {t.layout === "menu" ? "Carta" : "Grilla"}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                Contraseña de administrador
+              </label>
+              <input
+                type="password"
+                value={templateAdminPassword}
+                onChange={(e) => setTemplateAdminPassword(e.target.value)}
+                placeholder="La misma que usás para entrar al panel"
+                autoComplete="current-password"
+                required
+                className="w-full bg-[#0f1115] border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={closeTemplateModal}
+                disabled={isUpdatingTemplate}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isUpdatingTemplate}
+                className="px-4 py-2 rounded-lg text-sm font-bold text-black bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50"
+              >
+                {isUpdatingTemplate ? "Guardando..." : "Confirmar cambio"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { prisma } from "@/lib/prisma";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { addOneMonth } from "@/lib/subscription";
+import { allTemplates } from "@/lib/templates";
+
+const VALID_TEMPLATE_IDS = new Set(allTemplates.map((t) => t.id));
 
 export async function GET(req: Request) {
   const admin = await verifyAdmin(req);
@@ -41,11 +45,11 @@ export async function PUT(req: Request) {
 
   try {
     const body = await req.json();
-    const { storeId, action } = body;
+    const { storeId, action, template, adminPassword } = body;
 
     if (
       typeof storeId !== "string" ||
-      !["activate", "extend_trial"].includes(action)
+      !["activate", "extend_trial", "change_template"].includes(action)
     ) {
       return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
     }
@@ -59,6 +63,70 @@ export async function PUT(req: Request) {
         { error: "Tienda no encontrada" },
         { status: 404 }
       );
+    }
+
+    if (action === "change_template") {
+      if (typeof template !== "string" || !VALID_TEMPLATE_IDS.has(template)) {
+        return NextResponse.json(
+          { error: "Plantilla inválida" },
+          { status: 400 }
+        );
+      }
+
+      if (typeof adminPassword !== "string" || !adminPassword.trim()) {
+        return NextResponse.json(
+          { error: "Ingresá la contraseña de administrador" },
+          { status: 400 }
+        );
+      }
+
+      if (!admin.email) {
+        return NextResponse.json(
+          { error: "No se pudo verificar la cuenta de administrador" },
+          { status: 403 }
+        );
+      }
+
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+      if (!supabaseUrl || !supabaseAnonKey) {
+        return NextResponse.json(
+          { error: "Falta configuración de autenticación en el servidor" },
+          { status: 500 }
+        );
+      }
+
+      const verifier = createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      });
+
+      const { data: verifyData, error: verifyError } =
+        await verifier.auth.signInWithPassword({
+          email: admin.email,
+          password: adminPassword,
+        });
+
+      if (verifyError || !verifyData.user || verifyData.user.id !== admin.id) {
+        return NextResponse.json(
+          { error: "Contraseña de administrador incorrecta" },
+          { status: 403 }
+        );
+      }
+
+      const updatedStore = await prisma.store.update({
+        where: { id: storeId },
+        data: { template },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: "Plantilla actualizada correctamente",
+        store: updatedStore,
+      });
     }
 
     const now = new Date();
