@@ -33,6 +33,7 @@ export function getTheme(template: string): TemplateTheme {
     cardStyle: found.cardStyle,
     buttonRadius: found.buttonRadius,
     headingClass: found.headingClass,
+    layout: found.layout || "grid",
   };
 }
 

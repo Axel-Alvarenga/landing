@@ -123,6 +123,7 @@ export default function StorePage({
           themeRadius={theme.radius}
           themeCardStyle={theme.cardStyle}
           themeButtonRadius={theme.buttonRadius}
+          themeLayout={theme.layout}
           onProductClick={(product) => setSelectedProduct(product)}
           onResetFilters={filters.resetFilters}
         />

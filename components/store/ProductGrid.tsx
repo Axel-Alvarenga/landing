@@ -1,6 +1,9 @@
 "use client";
 
+import { useMemo } from "react";
+import { motion } from "framer-motion";
 import type { CustomField, Product } from "@/lib/store/types";
+import { formatPrice } from "@/lib/store/format";
 import { ProductCard } from "./ProductCard";
 
 interface ProductGridProps {
@@ -14,6 +17,7 @@ interface ProductGridProps {
   themeRadius?: string;
   themeCardStyle?: string;
   themeButtonRadius?: string;
+  themeLayout?: "grid" | "menu";
   onProductClick: (product: Product) => void;
   onResetFilters: () => void;
 }
@@ -29,9 +33,21 @@ export function ProductGrid({
   themeRadius,
   themeCardStyle,
   themeButtonRadius,
+  themeLayout = "grid",
   onProductClick,
   onResetFilters,
 }: ProductGridProps) {
+  const groupedMenu = useMemo(() => {
+    const map = new Map<string, Product[]>();
+    for (const product of filteredProducts) {
+      const cat = (product.category || "General").trim() || "General";
+      const list = map.get(cat) || [];
+      list.push(product);
+      map.set(cat, list);
+    }
+    return Array.from(map.entries());
+  }, [filteredProducts]);
+
   if (products.length === 0) {
     return (
       <div className="text-center py-20 opacity-60">
@@ -48,6 +64,116 @@ export function ProductGrid({
           Limpiar filtros
         </button>
       </div>
+    );
+  }
+
+  if (themeLayout === "menu") {
+    const dividerClass = isLightTheme ? "border-black/15" : "border-white/15";
+
+    return (
+      <section className="space-y-10 pt-2">
+        {/* Título principal estilo carta editorial */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="border-b pb-4 flex items-baseline justify-between gap-4 border-current/15"
+        >
+          <h2 className="font-serif text-4xl md:text-5xl font-normal tracking-tight">
+            Menú
+          </h2>
+          <span className="text-xs font-mono uppercase tracking-widest opacity-60">
+            {filteredProducts.length}{" "}
+            {filteredProducts.length === 1 ? "plato" : "platos"}
+          </span>
+        </motion.div>
+
+        {/* Dos columnas de categorías estilo restaurante */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-12 items-start">
+          {groupedMenu.map(([category, items], groupIdx) => (
+            <motion.div
+              key={category}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.35,
+                delay: Math.min(groupIdx * 0.06, 0.24),
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="space-y-1"
+            >
+              {/* Encabezado de categoría */}
+              <div className={`pb-3 border-b ${dividerClass}`}>
+                <h3 className="font-serif text-2xl md:text-[26px] font-normal tracking-tight">
+                  {category}
+                </h3>
+                <p className="text-xs opacity-60 mt-1">
+                  {items.length} {items.length === 1 ? "opción" : "opciones"}
+                </p>
+              </div>
+
+              {/* Lista de platos */}
+              <div className={`divide-y ${dividerClass}`}>
+                {items.map((p, idx) => {
+                  const hasCustom =
+                    storeCustomFields.length > 0 &&
+                    (p.customFieldValues || []).some(
+                      (v) => v.value && v.value.trim() !== ""
+                    );
+
+                  return (
+                    <motion.button
+                      key={p.id}
+                      type="button"
+                      initial={{ opacity: 0, x: -6 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{
+                        duration: 0.28,
+                        delay: Math.min(idx * 0.03, 0.18),
+                      }}
+                      whileHover={{ x: 4 }}
+                      onClick={() => onProductClick(p)}
+                      className="w-full py-5 text-left flex items-start gap-4 group cursor-pointer transition-colors"
+                    >
+                      {p.imageUrl && (
+                        <div className="w-16 h-16 rounded-lg overflow-hidden shrink-0 border border-current/10">
+                          <img
+                            src={p.imageUrl}
+                            alt={p.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        </div>
+                      )}
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline justify-between gap-4">
+                          <span className="font-mono text-sm md:text-[15px] font-medium leading-snug group-hover:underline underline-offset-4">
+                            {p.name}
+                          </span>
+                          <span
+                            className={`font-mono text-sm md:text-[15px] font-semibold whitespace-nowrap shrink-0 ${themeAccent}`}
+                          >
+                            {formatPrice(p.price)}
+                          </span>
+                        </div>
+
+                        <p className="text-xs opacity-65 mt-1.5 leading-relaxed">
+                          {p.stock > 0
+                            ? `Disponible · ${p.stock} ${
+                                p.stock === 1 ? "unidad" : "unidades"
+                              }`
+                            : "Sin stock por el momento"}
+                          {hasCustom ? " · Con opciones personalizables" : ""}
+                        </p>
+                      </div>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </section>
     );
   }
 

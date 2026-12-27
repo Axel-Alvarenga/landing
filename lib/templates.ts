@@ -15,6 +15,7 @@ export interface TemplateDefinition {
   cardStyle: string;
   buttonRadius: string;
   headingClass: string;
+  layout?: "grid" | "menu";
 }
 
 export const allTemplates: TemplateDefinition[] = [
@@ -36,6 +37,7 @@ export const allTemplates: TemplateDefinition[] = [
     cardStyle: "border border-amber-400/15 shadow-lg shadow-black/40",
     buttonRadius: "rounded-full",
     headingClass: "tracking-wide",
+    layout: "menu",
   },
   {
     id: "g2",
@@ -54,6 +56,7 @@ export const allTemplates: TemplateDefinition[] = [
     cardStyle: "border border-emerald-900/10 shadow-sm",
     buttonRadius: "rounded-full",
     headingClass: "tracking-tight",
+    layout: "menu",
   },
   {
     id: "g3",
@@ -72,6 +75,7 @@ export const allTemplates: TemplateDefinition[] = [
     cardStyle: "border border-white/15 shadow-md",
     buttonRadius: "rounded-lg",
     headingClass: "uppercase tracking-tight",
+    layout: "menu",
   },
   {
     id: "g4",
@@ -90,6 +94,7 @@ export const allTemplates: TemplateDefinition[] = [
     cardStyle: "border border-orange-900/10 shadow-sm",
     buttonRadius: "rounded-full",
     headingClass: "tracking-normal",
+    layout: "menu",
   },
 
   // REMERAS Y JEANS

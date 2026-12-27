@@ -71,4 +71,5 @@ export type TemplateTheme = {
   cardStyle?: string;
   buttonRadius?: string;
   headingClass?: string;
+  layout?: "grid" | "menu";
 };
