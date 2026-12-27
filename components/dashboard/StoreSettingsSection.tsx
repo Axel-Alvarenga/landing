@@ -1,7 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { LogOut, Trash2 } from "lucide-react";
-import { allTemplates } from "@/lib/templates";
+import {
+  allTemplates,
+  getTemplateGroupForCategory,
+  TEMPLATE_GROUPS,
+  type TemplateGroup,
+} from "@/lib/templates";
 import type { StoreProfileForm } from "@/hooks/dashboard/useStoreSettings";
 
 interface StoreSettingsSectionProps {
@@ -47,6 +53,19 @@ export function StoreSettingsSection({
   onPreviewTemplate,
   onLogout,
 }: StoreSettingsSectionProps) {
+  const storeGroup: TemplateGroup = getTemplateGroupForCategory(store.category);
+  const [templateFilter, setTemplateFilter] = useState<TemplateGroup | "Todas">(
+    storeGroup
+  );
+
+  const selectedTemplateObj = allTemplates.find(
+    (t) => t.id === selectedTemplate
+  );
+  const filteredTemplates =
+    templateFilter === "Todas"
+      ? allTemplates
+      : allTemplates.filter((t) => t.category === templateFilter);
+
   const updateField = <K extends keyof StoreProfileForm>(
     key: K,
     value: StoreProfileForm[K]
@@ -422,63 +441,198 @@ export function StoreSettingsSection({
 
       {/* DISEÑO */}
       <div className="bg-[#15181e] border border-slate-800 rounded-2xl p-6 md:p-8">
-        <h2 className="text-xl font-bold text-white mb-2">
-          Diseño de tu tienda
-        </h2>
-        <p className="text-slate-400 text-sm mb-6">
-          Elegí un diseño. Hacé clic en uno para previsualizarlo antes de
-          aplicarlo.
-        </p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h2 className="text-xl font-bold text-white mb-1">
+              Diseño de tu tienda
+            </h2>
+            <p className="text-slate-400 text-sm">
+              Plantillas organizadas por categoría. Hacé clic en una para
+              previsualizarla antes de aplicarla.
+            </p>
+          </div>
+          {selectedTemplateObj && (
+            <span className="text-xs text-slate-400 bg-[#0f1115] border border-slate-800 px-3 py-1.5 rounded-full shrink-0">
+              Activa:{" "}
+              <span className="text-emerald-400 font-semibold">
+                {selectedTemplateObj.name}
+              </span>{" "}
+              ({selectedTemplateObj.category})
+            </span>
+          )}
+        </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {allTemplates.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => onPreviewTemplate(t)}
-              className={`relative border-2 rounded-xl overflow-hidden transition-all duration-200 group text-left ${
-                selectedTemplate === t.id
-                  ? "border-emerald-500 shadow-[0_0_20px_-5px_rgba(16,185,129,0.3)] ring-2 ring-emerald-500/20"
-                  : "border-slate-700 hover:border-slate-500"
-              }`}
-            >
-              <div className={`h-24 p-3 flex flex-col ${t.color}`}>
-                <div
-                  className={`font-bold text-[10px] truncate ${t.textColor}`}
+        {/* TABS POR CATEGORÍA */}
+        <div className="flex flex-wrap gap-2 mb-6">
+          {TEMPLATE_GROUPS.map((group) => {
+            const count = allTemplates.filter(
+              (t) => t.category === group
+            ).length;
+            const isActive = templateFilter === group;
+            const isStoreCategory = storeGroup === group;
+            const hasSelected = selectedTemplateObj?.category === group;
+            return (
+              <button
+                key={group}
+                type="button"
+                onClick={() => setTemplateFilter(group)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition border ${
+                  isActive
+                    ? "bg-emerald-500 text-black border-emerald-500"
+                    : "bg-[#0f1115] text-slate-300 border-slate-700 hover:border-slate-500"
+                }`}
+              >
+                <span>{group}</span>
+                <span
+                  className={`text-[10px] ${
+                    isActive ? "text-black/70" : "text-slate-500"
+                  }`}
                 >
-                  {store.name}
-                </div>
-                <div className="flex gap-1 mt-auto">
-                  <div
-                    className={`w-6 h-6 rounded opacity-30 ${t.textColor.replace(
-                      "text-",
-                      "bg-"
-                    )}`}
-                  ></div>
-                  <div
-                    className={`w-6 h-6 rounded opacity-30 ${t.textColor.replace(
-                      "text-",
-                      "bg-"
-                    )}`}
-                  ></div>
-                </div>
-              </div>
-
-              <div className="bg-[#0f1115] p-2 text-center border-t border-slate-800 flex justify-between items-center">
-                <span className="text-[10px] font-medium text-slate-300 truncate">
-                  {t.name}
+                  ({count})
                 </span>
-                {selectedTemplate === t.id && (
-                  <span className="text-emerald-500 text-xs font-bold">✓</span>
+                {isStoreCategory && (
+                  <span
+                    className={`text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full font-bold ${
+                      isActive
+                        ? "bg-black/15 text-black"
+                        : "bg-emerald-500/15 text-emerald-400"
+                    }`}
+                  >
+                    Tu rubro
+                  </span>
                 )}
-              </div>
+                {hasSelected && !isActive && (
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-emerald-400"
+                    title="Plantilla activa en esta categoría"
+                  />
+                )}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setTemplateFilter("Todas")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition border ${
+              templateFilter === "Todas"
+                ? "bg-emerald-500 text-black border-emerald-500"
+                : "bg-[#0f1115] text-slate-300 border-slate-700 hover:border-slate-500"
+            }`}
+          >
+            Todas ({allTemplates.length})
+          </button>
+        </div>
 
-              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                <span className="text-white text-xs font-bold bg-black/60 px-3 py-1.5 rounded-full">
-                  Previsualizar
-                </span>
-              </div>
-            </button>
-          ))}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {filteredTemplates.map((t) => {
+            const isMenuLayout = t.layout === "menu";
+            const lineTone = t.isLight ? "bg-black/15" : "bg-white/20";
+            const mutedTone = t.isLight ? "bg-black/10" : "bg-white/10";
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => onPreviewTemplate(t)}
+                className={`relative border-2 rounded-xl overflow-hidden transition-all duration-200 group text-left ${
+                  selectedTemplate === t.id
+                    ? "border-emerald-500 shadow-[0_0_20px_-5px_rgba(16,185,129,0.3)] ring-2 ring-emerald-500/20"
+                    : "border-slate-700 hover:border-slate-500"
+                }`}
+              >
+                <div
+                  className={`h-28 p-3 flex flex-col justify-between ${t.color} ${t.fontClass}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className={`font-bold text-[10px] truncate ${t.textColor}`}
+                    >
+                      {store.name}
+                    </div>
+                    <span
+                      className={`text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded-full font-sans font-bold shrink-0 ${
+                        t.isLight
+                          ? "bg-black/10 text-black/70"
+                          : "bg-white/15 text-white/90"
+                      }`}
+                    >
+                      {isMenuLayout ? "Carta" : "Grilla"}
+                    </span>
+                  </div>
+
+                  {isMenuLayout ? (
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      {[0, 1].map((col) => (
+                        <div key={col} className="space-y-1.5">
+                          <div className={`h-1 w-8 rounded-full ${lineTone}`} />
+                          <div className="flex items-center justify-between gap-1 pb-1 border-b border-current/15">
+                            <div className={`h-1.5 w-10 rounded ${mutedTone}`} />
+                            <div
+                              className={`h-1.5 w-4 rounded opacity-70 ${t.textColor.replace(
+                                "text-",
+                                "bg-"
+                              )}`}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between gap-1">
+                            <div className={`h-1.5 w-9 rounded ${mutedTone}`} />
+                            <div
+                              className={`h-1.5 w-4 rounded opacity-70 ${t.textColor.replace(
+                                "text-",
+                                "bg-"
+                              )}`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5 mt-auto">
+                      {[0, 1].map((card) => (
+                        <div
+                          key={card}
+                          className={`p-1.5 ${t.radius} ${
+                            t.isLight ? "bg-white/75" : "bg-white/10"
+                          } border ${
+                            t.isLight ? "border-black/10" : "border-white/15"
+                          }`}
+                        >
+                          <div
+                            className={`h-6 w-full mb-1 opacity-30 ${t.radius} ${t.textColor.replace(
+                              "text-",
+                              "bg-"
+                            )}`}
+                          />
+                          <div className={`h-1 w-2/3 rounded ${lineTone}`} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-[#0f1115] px-2.5 py-2 border-t border-slate-800 flex justify-between items-center gap-2">
+                  <div className="min-w-0">
+                    <span className="block text-[11px] font-semibold text-slate-200 truncate">
+                      {t.name}
+                    </span>
+                    <span className="block text-[9px] text-slate-500 truncate">
+                      {t.category}
+                    </span>
+                  </div>
+                  {selectedTemplate === t.id && (
+                    <span className="text-emerald-500 text-xs font-bold shrink-0">
+                      ✓
+                    </span>
+                  )}
+                </div>
+
+                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                  <span className="text-white text-xs font-bold bg-black/60 px-3 py-1.5 rounded-full">
+                    Previsualizar
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 

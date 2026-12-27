@@ -520,4 +520,150 @@ export const allTemplates: TemplateDefinition[] = [
     buttonRadius: "rounded-xl",
     headingClass: "tracking-tight",
   },
+  // COMPATIBILIDAD (d1-d4 usados previamente en registro)
+  {
+    id: "d1",
+    name: "Clásico",
+    category: "Global",
+    color: "bg-slate-200",
+    textColor: "text-slate-900",
+    bg: "bg-slate-100",
+    text: "text-slate-900",
+    accent: "text-slate-700",
+    card: "bg-white",
+    nav: "bg-slate-100/90",
+    isLight: true,
+    fontClass: "font-sans",
+    radius: "rounded-xl",
+    cardStyle: "border border-slate-200 shadow-sm",
+    buttonRadius: "rounded-lg",
+    headingClass: "tracking-tight",
+  },
+  {
+    id: "d2",
+    name: "Oscuro",
+    category: "Global",
+    color: "bg-slate-800",
+    textColor: "text-white",
+    bg: "bg-slate-950",
+    text: "text-white",
+    accent: "text-emerald-400",
+    card: "bg-slate-900",
+    nav: "bg-slate-950/90",
+    isLight: false,
+    fontClass: "font-sans",
+    radius: "rounded-xl",
+    cardStyle: "border border-slate-800 shadow-md",
+    buttonRadius: "rounded-lg",
+    headingClass: "tracking-tight",
+  },
+  {
+    id: "d3",
+    name: "Moderno",
+    category: "Global",
+    color: "bg-indigo-500",
+    textColor: "text-white",
+    bg: "bg-indigo-950",
+    text: "text-white",
+    accent: "text-indigo-300",
+    card: "bg-indigo-900/70",
+    nav: "bg-indigo-950/90",
+    isLight: false,
+    fontClass: "font-sans",
+    radius: "rounded-2xl",
+    cardStyle: "border border-indigo-400/25 shadow-lg",
+    buttonRadius: "rounded-xl",
+    headingClass: "tracking-tight",
+  },
+  {
+    id: "d4",
+    name: "Elegante",
+    category: "Global",
+    color: "bg-stone-100",
+    textColor: "text-stone-900",
+    bg: "bg-stone-50",
+    text: "text-stone-900",
+    accent: "text-stone-600",
+    card: "bg-white",
+    nav: "bg-stone-50/90",
+    isLight: true,
+    fontClass: "font-serif",
+    radius: "rounded-md",
+    cardStyle: "border border-stone-200 shadow-sm",
+    buttonRadius: "rounded-none",
+    headingClass: "tracking-wide",
+  },
 ];
+
+export const TEMPLATE_GROUPS = [
+  "Gastronomía",
+  "Remeras y Jeans",
+  "Relojes",
+  "Zapatos",
+  "Ropa Interior",
+  "Global",
+] as const;
+
+export type TemplateGroup = (typeof TEMPLATE_GROUPS)[number];
+
+const CATEGORY_TO_TEMPLATE_GROUP: Record<string, TemplateGroup> = {
+  // Gastronomía
+  gastronomia: "Gastronomía",
+  restaurante: "Gastronomía",
+  "comida rapida": "Gastronomía",
+  cafeteria: "Gastronomía",
+  "panaderia y confiteria": "Gastronomía",
+  "pasteleria y reposteria": "Gastronomía",
+  heladeria: "Gastronomía",
+  "bebidas y jugos": "Gastronomía",
+  rotiseria: "Gastronomía",
+  pizzeria: "Gastronomía",
+  bar: "Gastronomía",
+
+  // Indumentaria / Remeras y Jeans
+  indumentaria: "Remeras y Jeans",
+  "remeras y jeans": "Remeras y Jeans",
+  ropa: "Remeras y Jeans",
+  moda: "Remeras y Jeans",
+
+  // Relojes / Joyería / Accesorios
+  relojes: "Relojes",
+  joyeria: "Relojes",
+  "accesorios y bijouterie": "Relojes",
+
+  // Calzados / Zapatos
+  calzados: "Zapatos",
+  zapatos: "Zapatos",
+
+  // Ropa Interior
+  "ropa interior": "Ropa Interior",
+  lenceria: "Ropa Interior",
+};
+
+function normalizeCategoryKey(category?: string | null): string {
+  return (category || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
+export function getTemplateGroupForCategory(
+  category?: string | null
+): TemplateGroup {
+  const key = normalizeCategoryKey(category);
+  if (!key) return "Global";
+  return CATEGORY_TO_TEMPLATE_GROUP[key] ?? "Global";
+}
+
+export function getTemplatesByGroup(group: TemplateGroup): TemplateDefinition[] {
+  return allTemplates.filter((t) => t.category === group);
+}
+
+export function getTemplatesForCategory(
+  category?: string | null
+): TemplateDefinition[] {
+  const group = getTemplateGroupForCategory(category);
+  const matched = getTemplatesByGroup(group);
+  return matched.length > 0 ? matched : getTemplatesByGroup("Global");
+}
