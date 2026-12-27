@@ -37,12 +37,23 @@ export function ProductDetailModal({
       (product.customFieldValues || []).some((v) => v.fieldId === f.id)
   );
 
-  const getFieldValues = (fieldId: string) => {
+  const getFieldValues = (field: CustomField) => {
     const cfv = (product.customFieldValues || []).find(
-      (v) => v.fieldId === fieldId
+      (v) => v.fieldId === field.id
     );
 
-    return cfv?.value ? cfv.value.split(",").filter(Boolean) : [];
+    if (!cfv?.value) return [];
+
+    const disabledSet = new Set(
+      (field.options || [])
+        .filter((opt) => opt.startsWith("__OFF__:"))
+        .map((opt) => opt.slice("__OFF__:".length).trim().toLowerCase())
+    );
+
+    return cfv.value
+      .split(",")
+      .filter(Boolean)
+      .filter((opt) => !disabledSet.has(opt.trim().toLowerCase()));
   };
 
   const handleOptionChange = (fieldId: string, value: string) => {
@@ -135,7 +146,7 @@ export function ProductDetailModal({
             {variantFields.length > 0 && (
               <div className="space-y-5 mb-6">
                 {variantFields.map((field) => {
-                  const options = getFieldValues(field.id);
+                  const options = getFieldValues(field);
 
                   if (options.length === 0) return null;
 

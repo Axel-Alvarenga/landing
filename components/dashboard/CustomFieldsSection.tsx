@@ -16,6 +16,11 @@ import {
   Calendar,
   ListChecks,
 } from "lucide-react";
+import {
+  getOptionLabel,
+  isOptionDisabled,
+  toggleOptionDisabled,
+} from "@/lib/custom-fields";
 
 interface CustomFieldsSectionProps {
   customFields: any[];
@@ -187,7 +192,11 @@ export function CustomFieldsSection({
     const clean = quickOptionText.trim();
     const currentOpts: string[] = quickOptionField.options || [];
 
-    if (currentOpts.some((o) => o.toLowerCase() === clean.toLowerCase())) {
+    if (
+      currentOpts.some(
+        (o) => getOptionLabel(o).toLowerCase() === clean.toLowerCase()
+      )
+    ) {
       setQuickOptionText("");
       setQuickOptionField(null);
       return;
@@ -206,6 +215,18 @@ export function CustomFieldsSection({
       handleOpenEdit({ ...quickOptionField, options: nextOptions });
       setQuickOptionText("");
       setQuickOptionField(null);
+    }
+  };
+
+  const handleToggleSingleOption = async (field: any, targetRaw: string) => {
+    const currentOpts: string[] = field.options || [];
+    const nextOptions = currentOpts.map((opt) =>
+      opt === targetRaw ? toggleOptionDisabled(opt) : opt
+    );
+    if (onQuickUpdateOptions) {
+      await onQuickUpdateOptions(field, nextOptions);
+    } else {
+      handleOpenEdit({ ...field, options: nextOptions });
     }
   };
 
@@ -367,39 +388,69 @@ export function CustomFieldsSection({
             </div>
           ) : (
             <div className="divide-y divide-slate-800/70">
-              {options.map((opt: string) => (
-                <div
-                  key={opt}
-                  className="px-5 py-4 flex items-center justify-between gap-4 hover:bg-[#1a1e26]/40 transition group"
-                >
-                  <div>
-                    <p className="text-sm sm:text-base font-semibold text-white">
-                      {opt}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Opción disponible
-                    </p>
-                  </div>
+              {options.map((opt: string) => {
+                const disabled = isOptionDisabled(opt);
+                const label = getOptionLabel(opt);
 
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      Activa
-                    </span>
+                return (
+                  <div
+                    key={opt}
+                    className={`px-5 py-4 flex items-center justify-between gap-4 hover:bg-[#1a1e26]/40 transition group ${
+                      disabled ? "opacity-60" : ""
+                    }`}
+                  >
+                    <div>
+                      <p
+                        className={`text-sm sm:text-base font-semibold ${
+                          disabled ? "text-slate-400 line-through" : "text-white"
+                        }`}
+                      >
+                        {label}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {disabled
+                          ? "No disponible en tienda"
+                          : "Opción disponible"}
+                      </p>
+                    </div>
 
-                    {options.length > 1 && (
+                    <div className="flex items-center gap-3">
                       <button
                         type="button"
-                        onClick={() => handleRemoveSingleOption(field, opt)}
-                        title={`Quitar "${opt}"`}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition"
+                        onClick={() => handleToggleSingleOption(field, opt)}
+                        title={
+                          disabled
+                            ? `Activar "${label}"`
+                            : `Desactivar "${label}"`
+                        }
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+                          disabled
+                            ? "bg-slate-800 border border-slate-700 text-slate-400 hover:border-emerald-500/40 hover:text-emerald-400"
+                            : "bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-400"
+                        }`}
                       >
-                        <X className="w-4 h-4" />
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            disabled ? "bg-slate-500" : "bg-emerald-400"
+                          }`}
+                        />
+                        {disabled ? "Inactiva" : "Activa"}
                       </button>
-                    )}
+
+                      {options.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSingleOption(field, opt)}
+                          title={`Quitar "${label}"`}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )
         ) : (

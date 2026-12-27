@@ -162,12 +162,19 @@ export default function DashboardPage() {
         editingProductId={editingProductId}
         newProduct={newProduct}
         onChangeProduct={setNewProduct}
+        storeId={store.id}
         customFields={customFields}
         products={products}
         customFieldValues={customFieldValues}
         onChangeCustomFieldValue={(fieldId, value) =>
           setCustomFieldValues((prev) => ({ ...prev, [fieldId]: value }))
         }
+        onCustomFieldCreated={(created) => {
+          setCustomFields((prev) =>
+            [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder)
+          );
+          showToast("Grupo creado correctamente.");
+        }}
         existingCategories={existingCategories}
         onImageChange={setImageFile}
         onSubmit={handleSaveProduct}
