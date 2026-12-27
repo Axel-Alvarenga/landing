@@ -11,7 +11,10 @@ interface ProductGridProps {
   themeBg: string;
   themeCard: string;
   themeAccent: string;
-  onProductClick: (product: Product) => void; // 👈 Nueva prop
+  themeRadius?: string;
+  themeCardStyle?: string;
+  themeButtonRadius?: string;
+  onProductClick: (product: Product) => void;
   onResetFilters: () => void;
 }
 
@@ -23,6 +26,9 @@ export function ProductGrid({
   themeBg,
   themeCard,
   themeAccent,
+  themeRadius,
+  themeCardStyle,
+  themeButtonRadius,
   onProductClick,
   onResetFilters,
 }: ProductGridProps) {
@@ -47,15 +53,19 @@ export function ProductGrid({
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-      {filteredProducts.map((p) => (
+      {filteredProducts.map((p, idx) => (
         <ProductCard
           key={p.id}
+          index={idx}
           product={p}
           storeCustomFields={storeCustomFields}
           isLightTheme={isLightTheme}
           themeBg={themeBg}
           themeCard={themeCard}
           themeAccent={themeAccent}
+          themeRadius={themeRadius}
+          themeCardStyle={themeCardStyle}
+          themeButtonRadius={themeButtonRadius}
           onClick={() => onProductClick(p)}
         />
       ))}

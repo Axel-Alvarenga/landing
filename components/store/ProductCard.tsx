@@ -1,6 +1,6 @@
-
 "use client";
 
+import { motion } from "framer-motion";
 import type { CustomField, Product } from "@/lib/store/types";
 import { formatPrice } from "@/lib/store/format";
 
@@ -11,7 +11,11 @@ interface ProductCardProps {
   themeBg: string;
   themeCard: string;
   themeAccent: string;
+  themeRadius?: string;
+  themeCardStyle?: string;
+  themeButtonRadius?: string;
   onClick: () => void;
+  index?: number;
 }
 
 export function ProductCard({
@@ -20,28 +24,44 @@ export function ProductCard({
   themeBg,
   themeCard,
   themeAccent,
+  themeRadius = "rounded-2xl",
+  themeCardStyle,
+  themeButtonRadius = "rounded-lg",
   onClick,
+  index = 0,
 }: ProductCardProps) {
+  const defaultBorder = isLightTheme ? "border border-black/5 shadow-sm" : "border border-white/5 shadow-sm";
+
   return (
-    <div
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.35,
+        delay: Math.min(index * 0.04, 0.28),
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      whileHover={{ y: -5 }}
+      whileTap={{ scale: 0.98 }}
       onClick={onClick}
-      className={`${themeCard} rounded-2xl overflow-hidden shadow-sm border ${
-        isLightTheme ? "border-black/5" : "border-white/5"
-      } group flex flex-col cursor-pointer transition-transform hover:-translate-y-1`}
+      className={`${themeCard} ${themeRadius} ${themeCardStyle || defaultBorder} overflow-hidden group flex flex-col cursor-pointer transition-shadow hover:shadow-xl`}
     >
-      {product.imageUrl ? (
-        <img
-          src={product.imageUrl}
-          alt={product.name}
-          className="h-40 md:h-48 w-full object-cover group-hover:scale-105 transition-transform duration-500"
-        />
-      ) : (
-        <div
-          className={`h-40 md:h-48 w-full ${themeBg} opacity-30 flex items-center justify-center`}
-        >
-          <span className="text-4xl">🛍️</span>
-        </div>
-      )}
+      <div className="overflow-hidden relative">
+        {product.imageUrl ? (
+          <img
+            src={product.imageUrl}
+            alt={product.name}
+            className="h-40 md:h-48 w-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+          />
+        ) : (
+          <div
+            className={`h-40 md:h-48 w-full ${themeBg} opacity-30 flex items-center justify-center`}
+          >
+            <span className="text-4xl">🛍️</span>
+          </div>
+        )}
+      </div>
 
       <div className="p-3 sm:p-4 flex-1 flex flex-col">
         <span className="text-[10px] uppercase font-bold tracking-wider opacity-60 mb-1 block">
@@ -66,7 +86,7 @@ export function ProductCard({
           </span>
 
           <span
-            className={`w-full sm:w-auto text-center px-3 py-2 rounded-lg text-xs font-bold transition ${
+            className={`w-full sm:w-auto text-center px-3 py-2 ${themeButtonRadius} text-xs font-bold transition-transform group-hover:scale-[1.03] ${
               isLightTheme
                 ? "bg-black text-white"
                 : "bg-white text-black"
@@ -76,6 +96,6 @@ export function ProductCard({
           </span>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

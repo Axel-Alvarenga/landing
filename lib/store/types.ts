@@ -66,4 +66,9 @@ export type TemplateTheme = {
   accent: string;
   card: string;
   nav: string;
+  fontClass?: string;
+  radius?: string;
+  cardStyle?: string;
+  buttonRadius?: string;
+  headingClass?: string;
 };

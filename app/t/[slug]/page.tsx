@@ -67,7 +67,7 @@ export default function StorePage({
 
   return (
     <div
-      className={`min-h-screen transition-colors duration-500 ${theme.bg} ${theme.text} font-sans relative overflow-x-hidden`}
+      className={`min-h-screen transition-colors duration-500 ${theme.bg} ${theme.text} ${theme.fontClass || "font-sans"} relative overflow-x-hidden`}
     >
       <StoreNavbar
         store={store}
@@ -120,6 +120,9 @@ export default function StorePage({
           themeBg={theme.bg}
           themeCard={theme.card}
           themeAccent={theme.accent}
+          themeRadius={theme.radius}
+          themeCardStyle={theme.cardStyle}
+          themeButtonRadius={theme.buttonRadius}
           onProductClick={(product) => setSelectedProduct(product)}
           onResetFilters={filters.resetFilters}
         />

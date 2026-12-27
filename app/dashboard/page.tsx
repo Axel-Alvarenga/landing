@@ -163,6 +163,7 @@ export default function DashboardPage() {
         newProduct={newProduct}
         onChangeProduct={setNewProduct}
         customFields={customFields}
+        products={products}
         customFieldValues={customFieldValues}
         onChangeCustomFieldValue={(fieldId, value) =>
           setCustomFieldValues((prev) => ({ ...prev, [fieldId]: value }))
