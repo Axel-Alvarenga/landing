@@ -134,11 +134,12 @@ export function ProductGrid({
           {groupedMenu.map(([category, items], groupIdx) => (
             <motion.div
               key={category}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{
-                duration: 0.35,
-                delay: Math.min(groupIdx * 0.06, 0.24),
+                duration: 0.4,
+                delay: Math.min(groupIdx * 0.06, 0.2),
                 ease: [0.22, 1, 0.36, 1],
               }}
               className="space-y-1"
@@ -166,11 +167,13 @@ export function ProductGrid({
                     <motion.button
                       key={p.id}
                       type="button"
-                      initial={{ opacity: 0, x: -6 }}
-                      animate={{ opacity: 1, x: 0 }}
+                      initial={{ opacity: 0, y: 14 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: "some" }}
                       transition={{
-                        duration: 0.28,
-                        delay: Math.min(idx * 0.03, 0.18),
+                        duration: 0.35,
+                        delay: Math.min((idx % 6) * 0.04, 0.2),
+                        ease: [0.22, 1, 0.36, 1],
                       }}
                       whileHover={{ x: 4 }}
                       onClick={() => onProductClick(p)}

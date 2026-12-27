@@ -23,8 +23,12 @@ export function StoreHeader({
   const hasLocation = Boolean(address || mapsUrl);
   const hasMeta = hasLocation || Boolean(businessHours) || offersDelivery || offersPickup;
 
+  if (!bannerUrl && !description && !hasMeta) {
+    return null;
+  }
+
   return (
-    <header className="mb-8 md:mb-10">
+    <header className="mb-6 md:mb-8">
       {bannerUrl && (
         <div className="max-w-6xl mx-auto px-4 pt-4">
           <div className="w-full h-40 sm:h-56 md:h-64 rounded-2xl overflow-hidden shadow-sm">
@@ -37,16 +41,13 @@ export function StoreHeader({
         </div>
       )}
 
-      <div className="py-6 md:py-10 px-4 text-center max-w-3xl mx-auto space-y-3">
-        <h1 className="text-3xl md:text-5xl font-bold tracking-tight">
-          Catálogo de {storeName}
-        </h1>
-
-        {description && (
-          <p className="text-sm md:text-base opacity-80 max-w-2xl mx-auto">
-            {description}
-          </p>
-        )}
+      {(description || hasMeta) && (
+        <div className="py-5 md:py-7 px-4 text-center max-w-3xl mx-auto space-y-3">
+          {description && (
+            <p className="text-sm md:text-base opacity-80 max-w-2xl mx-auto">
+              {description}
+            </p>
+          )}
 
         {hasMeta && (
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-xs md:text-sm">
@@ -88,7 +89,8 @@ export function StoreHeader({
             )}
           </div>
         )}
-      </div>
+        </div>
+      )}
     </header>
   );
 }

@@ -96,6 +96,25 @@ export const allTemplates: TemplateDefinition[] = [
     headingClass: "tracking-normal",
     layout: "menu",
   },
+  {
+    id: "arm1",
+    name: "ARM",
+    category: "Gastronomía",
+    color: "bg-[linear-gradient(135deg,#C8102E_0%,#161616_52%,#EAB308_100%)]",
+    textColor: "text-yellow-300",
+    bg: "bg-[#111111]",
+    text: "text-white",
+    accent: "text-yellow-400",
+    card: "bg-[#1B1B1B]",
+    nav: "bg-[#C8102E]/95",
+    isLight: false,
+    fontClass: "font-sans",
+    radius: "rounded-2xl",
+    cardStyle: "border border-red-600/35 shadow-lg shadow-black/50",
+    buttonRadius: "rounded-full",
+    headingClass: "tracking-tight",
+    layout: "menu",
+  },
 
   // REMERAS Y JEANS
   {

@@ -35,11 +35,12 @@ export function ProductCard({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, y: 22 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: "some" }}
       transition={{
-        duration: 0.35,
-        delay: Math.min(index * 0.04, 0.28),
+        duration: 0.4,
+        delay: Math.min((index % 4) * 0.05, 0.15),
         ease: [0.22, 1, 0.36, 1],
       }}
       whileHover={{ y: -5 }}
