@@ -20,6 +20,9 @@ export function StoreHeader({
   offersDelivery,
   offersPickup,
 }: StoreHeaderProps) {
+  const hasLocation = Boolean(address || mapsUrl);
+  const hasMeta = hasLocation || Boolean(businessHours) || offersDelivery || offersPickup;
+
   return (
     <header className="mb-8 md:mb-10">
       {bannerUrl && (
@@ -45,26 +48,44 @@ export function StoreHeader({
           </p>
         )}
 
-        {(address || businessHours || offersDelivery || offersPickup) && (
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 text-xs md:text-sm opacity-80">
-            {address &&
+        {hasMeta && (
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-xs md:text-sm">
+            {hasLocation &&
               (mapsUrl ? (
                 <a
                   href={mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline hover:opacity-100"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/10 hover:bg-black/20 border border-current/15 font-medium transition"
                 >
-                  📍 {address}
+                  <span>📍</span>
+                  <span className="underline underline-offset-2">
+                    {address || "Ver ubicación en Google Maps"}
+                  </span>
                 </a>
               ) : (
-                <span>📍 {address}</span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/10 border border-current/15">
+                  📍 {address}
+                </span>
               ))}
 
-            {businessHours && <span>🕒 {businessHours}</span>}
+            {businessHours && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/10 border border-current/15">
+                🕒 {businessHours}
+              </span>
+            )}
 
-            {offersDelivery && <span>🛵 Delivery</span>}
-            {offersPickup && <span>🏪 Retiro en local</span>}
+            {offersDelivery && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/10 border border-current/15">
+                🛵 Delivery
+              </span>
+            )}
+
+            {offersPickup && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/10 border border-current/15">
+                🏪 Retiro en local
+              </span>
+            )}
           </div>
         )}
       </div>

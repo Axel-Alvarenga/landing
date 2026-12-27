@@ -10,6 +10,7 @@ import {
   ImageOff,
   SlidersHorizontal,
   MoreVertical,
+  X,
 } from "lucide-react";
 
 type DeactivateDuration = "30m" | "today" | "indefinite";
@@ -115,19 +116,74 @@ export function ProductsSection({
     [products]
   );
 
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const isSearching = normalizedSearch.length > 0;
+
+  // Todos los productos que coinciden con búsqueda y filtro de estado (en todas las categorías)
+  const matchingProductsAll = useMemo(() => {
+    return products.filter((p) => {
+      const matchesSearch =
+        !normalizedSearch ||
+        (p.name || "").toLowerCase().includes(normalizedSearch) ||
+        (p.category || "").toLowerCase().includes(normalizedSearch);
+      const matchesStatus = !onlyInactiveFilter || !isProductCurrentlyActive(p);
+      return matchesSearch && matchesStatus;
+    });
+  }, [products, normalizedSearch, onlyInactiveFilter]);
+
+  const matchCountByCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of matchingProductsAll) {
+      const catName = (p.category || "General").trim() || "General";
+      map.set(catName, (map.get(catName) || 0) + 1);
+    }
+    return map;
+  }, [matchingProductsAll]);
+
+  const highlightMatch = (text: string) => {
+    if (!normalizedSearch) return text;
+    const escaped = normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(`(${escaped})`, "ig");
+    const parts = text.split(regex);
+    return parts.map((part, idx) =>
+      part.toLowerCase() === normalizedSearch ? (
+        <mark
+          key={idx}
+          className="bg-amber-300 text-black rounded px-0.5 font-bold"
+        >
+          {part}
+        </mark>
+      ) : (
+        <Fragment key={idx}>{part}</Fragment>
+      )
+    );
+  };
+
   // Productos filtrados para escritorio
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
+    return matchingProductsAll.filter((p) => {
       const catName = (p.category || "General").trim() || "General";
-      const matchesCategory =
-        selectedCategory === ALL_CATEGORIES_KEY || catName === selectedCategory;
-      const matchesSearch = p.name
-        .toLowerCase()
-        .includes(searchQuery.toLowerCase());
-      const matchesStatus = !onlyInactiveFilter || !isProductCurrentlyActive(p);
-      return matchesCategory && matchesSearch && matchesStatus;
+      return (
+        selectedCategory === ALL_CATEGORIES_KEY || catName === selectedCategory
+      );
     });
-  }, [products, selectedCategory, searchQuery, onlyInactiveFilter]);
+  }, [matchingProductsAll, selectedCategory]);
+
+  // Si hay búsqueda activa y la categoría elegida no tiene coincidencias,
+  // saltar automáticamente a la primera categoría que sí tenga resultados.
+  useEffect(() => {
+    if (!isSearching) return;
+    if (selectedCategory === ALL_CATEGORIES_KEY) return;
+    if ((matchCountByCategory.get(selectedCategory) || 0) > 0) return;
+
+    const firstMatching = categoriesSummary.find(
+      (c) => (matchCountByCategory.get(c.name) || 0) > 0
+    );
+    if (firstMatching) {
+      setSelectedCategory(firstMatching.name);
+      setCurrentPage(1);
+    }
+  }, [isSearching, selectedCategory, matchCountByCategory, categoriesSummary]);
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -313,7 +369,7 @@ export function ProductsSection({
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-bold text-white text-sm sm:text-base leading-snug">
-                    {p.name}
+                    {highlightMatch(p.name || "")}
                   </h3>
                   {showCategoryBadge && (
                     <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">
@@ -650,11 +706,21 @@ export function ProductsSection({
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
             type="text"
-            placeholder="Buscar..."
+            placeholder="Buscar en todos los productos..."
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
-            className="w-full bg-[#15181e] border border-slate-800 rounded-full pl-10 pr-4 py-2.5 text-white text-sm outline-none focus:border-emerald-500 transition"
+            className="w-full bg-[#15181e] border border-slate-800 rounded-full pl-10 pr-9 py-2.5 text-white text-sm outline-none focus:border-emerald-500 transition"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => handleSearchChange("")}
+              title="Limpiar búsqueda"
+              className="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 transition"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {/* Botón de filtro: Solo inactivos */}
@@ -914,11 +980,16 @@ export function ProductsSection({
                     : "text-white"
                 }`}
               >
-                Todas las categorías
+                Todas las categorías ({isSearching ? matchingProductsAll.length : products.length})
               </p>
               <p className="text-xs text-slate-400 mt-0.5">
-                {products.length}{" "}
-                {products.length === 1 ? "Producto" : "Productos"}
+                {isSearching
+                  ? `${matchingProductsAll.length} ${
+                      matchingProductsAll.length === 1 ? "coincidencia" : "coincidencias"
+                    }`
+                  : `${products.length} ${
+                      products.length === 1 ? "Producto" : "Productos"
+                    }`}
               </p>
             </div>
 
@@ -943,7 +1014,12 @@ export function ProductsSection({
 
           <div className="space-y-2.5">
             {categoriesSummary.map((cat) => {
+              const matchCount = matchCountByCategory.get(cat.name) || 0;
+              if (isSearching && matchCount === 0) return null;
+
               const isSelected = selectedCategory === cat.name;
+              const displayedCount = isSearching ? matchCount : cat.total;
+
               return (
                 <button
                   key={cat.name}
@@ -961,10 +1037,12 @@ export function ProductsSection({
                         isSelected ? "text-emerald-400" : "text-white"
                       }`}
                     >
-                      {cat.name}
+                      {cat.name} ({displayedCount})
                     </p>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      {cat.total} {cat.total === 1 ? "Producto" : "Productos"}
+                      {isSearching
+                        ? `${matchCount} ${matchCount === 1 ? "coincidencia" : "coincidencias"}`
+                        : `${cat.total} ${cat.total === 1 ? "Producto" : "Productos"}`}
                     </p>
                   </div>
 
