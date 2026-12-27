@@ -116,6 +116,7 @@ export default function StorePage({
           products={products}
           filteredProducts={filters.filteredProducts}
           storeCustomFields={store.customFields}
+          storeCategory={store.category}
           isLightTheme={isLightTheme}
           themeBg={theme.bg}
           themeCard={theme.card}
@@ -160,6 +161,13 @@ export default function StorePage({
         bankDetails={store.bankDetails}
         deliveryCost={store.offersDelivery ? store.deliveryCost : null}
         deliveryNote={store.offersDelivery ? store.deliveryNote : null}
+        isLightTheme={isLightTheme}
+        themeBg={theme.bg}
+        themeCard={theme.card}
+        themeText={theme.text}
+        themeAccent={theme.accent}
+        themeFontClass={theme.fontClass}
+        themeButtonRadius={theme.buttonRadius}
       />
 
       <ProductDetailModal

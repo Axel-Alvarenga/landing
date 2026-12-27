@@ -6,10 +6,45 @@ import type { CustomField, Product } from "@/lib/store/types";
 import { formatPrice } from "@/lib/store/format";
 import { ProductCard } from "./ProductCard";
 
+const GASTRONOMY_KEYWORDS = [
+  "gastronomia",
+  "gastronomía",
+  "comida",
+  "restaurante",
+  "cafeteria",
+  "cafetería",
+  "fast food",
+  "alimento",
+  "bebida",
+  "panaderia",
+  "panadería",
+  "pizzeria",
+  "pizzería",
+  "hamburgues",
+  "heladeria",
+  "heladería",
+  "postre",
+  "pasteleria",
+  "pastelería",
+  "rotiseria",
+  "rotisería",
+  "lanchonete",
+  "bar",
+  "menu",
+  "menú",
+];
+
+function isGastronomyCategory(category?: string | null): boolean {
+  if (!category) return false;
+  const normalized = category.trim().toLowerCase();
+  return GASTRONOMY_KEYWORDS.some((kw) => normalized.includes(kw));
+}
+
 interface ProductGridProps {
   products: Product[];
   filteredProducts: Product[];
   storeCustomFields: CustomField[];
+  storeCategory?: string | null;
   isLightTheme: boolean;
   themeBg: string;
   themeCard: string;
@@ -26,6 +61,7 @@ export function ProductGrid({
   products,
   filteredProducts,
   storeCustomFields,
+  storeCategory,
   isLightTheme,
   themeBg,
   themeCard,
@@ -37,6 +73,8 @@ export function ProductGrid({
   onProductClick,
   onResetFilters,
 }: ProductGridProps) {
+  const isGastronomy = isGastronomyCategory(storeCategory);
+
   const groupedMenu = useMemo(() => {
     const map = new Map<string, Product[]>();
     for (const product of filteredProducts) {
@@ -69,6 +107,9 @@ export function ProductGrid({
 
   if (themeLayout === "menu") {
     const dividerClass = isLightTheme ? "border-black/15" : "border-white/15";
+    const sectionTitle = isGastronomy ? "Menú" : "Catálogo";
+    const itemSingular = isGastronomy ? "plato" : "producto";
+    const itemPlural = isGastronomy ? "platos" : "productos";
 
     return (
       <section className="space-y-10 pt-2">
@@ -80,15 +121,15 @@ export function ProductGrid({
           className="border-b pb-4 flex items-baseline justify-between gap-4 border-current/15"
         >
           <h2 className="font-serif text-4xl md:text-5xl font-normal tracking-tight">
-            Menú
+            {sectionTitle}
           </h2>
           <span className="text-xs font-mono uppercase tracking-widest opacity-60">
             {filteredProducts.length}{" "}
-            {filteredProducts.length === 1 ? "plato" : "platos"}
+            {filteredProducts.length === 1 ? itemSingular : itemPlural}
           </span>
         </motion.div>
 
-        {/* Dos columnas de categorías estilo restaurante */}
+        {/* Dos columnas de categorías estilo editorial */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-12 items-start">
           {groupedMenu.map(([category, items], groupIdx) => (
             <motion.div
@@ -112,7 +153,7 @@ export function ProductGrid({
                 </p>
               </div>
 
-              {/* Lista de platos */}
+              {/* Lista de ítems */}
               <div className={`divide-y ${dividerClass}`}>
                 {items.map((p, idx) => {
                   const hasCustom =
