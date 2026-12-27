@@ -17,6 +17,9 @@ interface CartDrawerProps {
   onPaymentMethodChange: (value: string) => void;
   isCheckingOut: boolean;
   onCheckout: () => void;
+  bankDetails?: string | null;
+  deliveryCost?: number | null;
+  deliveryNote?: string | null;
 }
 
 export function CartDrawer({
@@ -32,6 +35,9 @@ export function CartDrawer({
   onPaymentMethodChange,
   isCheckingOut,
   onCheckout,
+  bankDetails,
+  deliveryCost,
+  deliveryNote,
 }: CartDrawerProps) {
   return (
     <aside
@@ -91,6 +97,28 @@ export function CartDrawer({
               <option value="Transferencia bancaria">Transferencia bancaria</option>
             </select>
           </div>
+
+          {deliveryNote && (
+            <p className="text-xs text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-2">
+              🛵 {deliveryNote}
+            </p>
+          )}
+
+          {deliveryCost !== null && deliveryCost !== undefined && (
+            <div className="flex justify-between items-center text-sm text-gray-700">
+              <span>Envío estimado:</span>
+              <span className="font-semibold">
+                {deliveryCost === 0 ? "Gratis" : formatPrice(deliveryCost)}
+              </span>
+            </div>
+          )}
+
+          {paymentMethod === "Transferencia bancaria" && bankDetails && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-950 whitespace-pre-line">
+              <p className="font-bold mb-1">Datos para transferencia:</p>
+              {bankDetails}
+            </div>
+          )}
 
           <div className="flex justify-between items-center pt-3 border-t text-lg font-bold">
             <span>Total:</span>

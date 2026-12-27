@@ -34,7 +34,20 @@ export async function GET(
         category: true,
         template: true,
         logoUrl: true,
+        bannerUrl: true,
         whatsapp: true,
+        description: true,
+        address: true,
+        mapsUrl: true,
+        businessHours: true,
+        instagram: true,
+        tiktok: true,
+        facebook: true,
+        offersDelivery: true,
+        offersPickup: true,
+        deliveryCost: true,
+        deliveryNote: true,
+        bankDetails: true,
 
         customFields: {
           where: { showInStore: true },
@@ -87,6 +100,12 @@ export async function GET(
       { status: 500 }
     );
   }
+}
+
+function cleanOptionalString(value: unknown, maxLength = 500): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, maxLength) : null;
 }
 
 // PUT: actualización protegida de la tienda
@@ -149,40 +168,129 @@ export async function PUT(
 
     const body = await req.json();
 
-    const updateData: {
-      template?: string;
-      logoUrl?: string | null;
-    } = {};
+    const updateData: Record<string, unknown> = {};
 
     if (body.template !== undefined) {
-      if (
-        typeof body.template !== "string" ||
-        !body.template.trim()
-      ) {
+      if (typeof body.template !== "string" || !body.template.trim()) {
         return NextResponse.json(
           { error: "Diseño inválido" },
           { status: 400 }
         );
       }
-
       updateData.template = body.template.trim();
     }
 
     if (body.logoUrl !== undefined) {
-      if (
-        body.logoUrl !== null &&
-        typeof body.logoUrl !== "string"
-      ) {
+      if (body.logoUrl !== null && typeof body.logoUrl !== "string") {
         return NextResponse.json(
           { error: "Logo inválido" },
           { status: 400 }
         );
       }
+      updateData.logoUrl = cleanOptionalString(body.logoUrl, 1000);
+    }
 
-      updateData.logoUrl =
-        typeof body.logoUrl === "string"
-          ? body.logoUrl.trim()
-          : null;
+    if (body.bannerUrl !== undefined) {
+      if (body.bannerUrl !== null && typeof body.bannerUrl !== "string") {
+        return NextResponse.json(
+          { error: "Banner inválido" },
+          { status: 400 }
+        );
+      }
+      updateData.bannerUrl = cleanOptionalString(body.bannerUrl, 1000);
+    }
+
+    if (body.name !== undefined) {
+      if (typeof body.name !== "string" || !body.name.trim()) {
+        return NextResponse.json(
+          { error: "El nombre de la tienda es obligatorio" },
+          { status: 400 }
+        );
+      }
+      updateData.name = body.name.trim().slice(0, 80);
+    }
+
+    if (body.category !== undefined) {
+      if (typeof body.category !== "string" || !body.category.trim()) {
+        return NextResponse.json(
+          { error: "La categoría es obligatoria" },
+          { status: 400 }
+        );
+      }
+      updateData.category = body.category.trim().slice(0, 60);
+    }
+
+    if (body.whatsapp !== undefined) {
+      if (typeof body.whatsapp !== "string" || !body.whatsapp.trim()) {
+        return NextResponse.json(
+          { error: "El número de WhatsApp es obligatorio" },
+          { status: 400 }
+        );
+      }
+      const digits = body.whatsapp.replace(/\D/g, "");
+      if (digits.length < 8 || digits.length > 15) {
+        return NextResponse.json(
+          { error: "Número de WhatsApp inválido" },
+          { status: 400 }
+        );
+      }
+      updateData.whatsapp = digits;
+    }
+
+    if (body.description !== undefined) {
+      updateData.description = cleanOptionalString(body.description, 300);
+    }
+    if (body.address !== undefined) {
+      updateData.address = cleanOptionalString(body.address, 200);
+    }
+    if (body.mapsUrl !== undefined) {
+      const maps = cleanOptionalString(body.mapsUrl, 500);
+      if (maps && !maps.startsWith("https://") && !maps.startsWith("http://")) {
+        return NextResponse.json(
+          { error: "El link de Google Maps debe empezar con https://" },
+          { status: 400 }
+        );
+      }
+      updateData.mapsUrl = maps;
+    }
+    if (body.businessHours !== undefined) {
+      updateData.businessHours = cleanOptionalString(body.businessHours, 200);
+    }
+    if (body.instagram !== undefined) {
+      updateData.instagram = cleanOptionalString(body.instagram, 200);
+    }
+    if (body.tiktok !== undefined) {
+      updateData.tiktok = cleanOptionalString(body.tiktok, 200);
+    }
+    if (body.facebook !== undefined) {
+      updateData.facebook = cleanOptionalString(body.facebook, 200);
+    }
+
+    if (body.offersDelivery !== undefined) {
+      updateData.offersDelivery = Boolean(body.offersDelivery);
+    }
+    if (body.offersPickup !== undefined) {
+      updateData.offersPickup = Boolean(body.offersPickup);
+    }
+    if (body.deliveryCost !== undefined) {
+      if (body.deliveryCost === null || body.deliveryCost === "") {
+        updateData.deliveryCost = null;
+      } else {
+        const parsed = Number(body.deliveryCost);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          return NextResponse.json(
+            { error: "El costo de envío debe ser un número válido" },
+            { status: 400 }
+          );
+        }
+        updateData.deliveryCost = Math.round(parsed);
+      }
+    }
+    if (body.deliveryNote !== undefined) {
+      updateData.deliveryNote = cleanOptionalString(body.deliveryNote, 200);
+    }
+    if (body.bankDetails !== undefined) {
+      updateData.bankDetails = cleanOptionalString(body.bankDetails, 600);
     }
 
     if (Object.keys(updateData).length === 0) {
@@ -198,8 +306,24 @@ export async function PUT(
       select: {
         id: true,
         slug: true,
+        name: true,
+        category: true,
+        whatsapp: true,
         template: true,
         logoUrl: true,
+        bannerUrl: true,
+        description: true,
+        address: true,
+        mapsUrl: true,
+        businessHours: true,
+        instagram: true,
+        tiktok: true,
+        facebook: true,
+        offersDelivery: true,
+        offersPickup: true,
+        deliveryCost: true,
+        deliveryNote: true,
+        bankDetails: true,
       },
     });
 

@@ -82,6 +82,13 @@ export default function StorePage({
       <StoreHeader
         storeName={store.name}
         storeCategory={store.category}
+        bannerUrl={store.bannerUrl}
+        description={store.description}
+        address={store.address}
+        mapsUrl={store.mapsUrl}
+        businessHours={store.businessHours}
+        offersDelivery={store.offersDelivery}
+        offersPickup={store.offersPickup}
       />
 
       <main className="max-w-6xl mx-auto px-4 pb-24">
@@ -118,7 +125,13 @@ export default function StorePage({
         />
       </main>
 
-      <StoreFooter storeName={store.name} isLightTheme={isLightTheme} />
+      <StoreFooter
+        storeName={store.name}
+        isLightTheme={isLightTheme}
+        instagram={store.instagram}
+        tiktok={store.tiktok}
+        facebook={store.facebook}
+      />
 
       <div
         className={`fixed inset-0 bg-black/50 z-40 transition-opacity ${
@@ -140,6 +153,9 @@ export default function StorePage({
         onPaymentMethodChange={setPaymentMethod}
         isCheckingOut={isCheckingOut}
         onCheckout={handleCheckout}
+        bankDetails={store.bankDetails}
+        deliveryCost={store.offersDelivery ? store.deliveryCost : null}
+        deliveryNote={store.offersDelivery ? store.deliveryNote : null}
       />
 
       <ProductDetailModal

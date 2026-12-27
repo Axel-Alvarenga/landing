@@ -97,6 +97,15 @@ export default function DashboardPage() {
     setLogoFile,
     isUploadingLogo,
     handleUploadLogo,
+    bannerFile,
+    setBannerFile,
+    isUploadingBanner,
+    handleUploadBanner,
+    handleRemoveBanner,
+    profileForm,
+    setProfileForm,
+    isSavingProfile,
+    handleSaveProfile,
     selectedTemplate,
     setSelectedTemplate,
     previewTemplate,
@@ -299,11 +308,20 @@ export default function DashboardPage() {
             store={store}
             logoFile={logoFile}
             isUploadingLogo={isUploadingLogo}
+            bannerFile={bannerFile}
+            isUploadingBanner={isUploadingBanner}
+            profileForm={profileForm}
+            isSavingProfile={isSavingProfile}
             selectedTemplate={selectedTemplate}
             previewTemplate={previewTemplate}
             isSavingTemplate={isSavingTemplate}
             onLogoFileChange={setLogoFile}
             onUploadLogo={handleUploadLogo}
+            onBannerFileChange={setBannerFile}
+            onUploadBanner={handleUploadBanner}
+            onRemoveBanner={handleRemoveBanner}
+            onProfileFormChange={setProfileForm}
+            onSaveProfile={handleSaveProfile}
             onPreviewTemplate={setPreviewTemplate}
             onLogout={handleLogout}
           />

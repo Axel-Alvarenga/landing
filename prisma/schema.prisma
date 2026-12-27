@@ -31,6 +31,19 @@ model Store {
   email              String
   whatsapp           String
   logoUrl            String?
+  bannerUrl          String?
+  description        String?
+  address            String?
+  mapsUrl            String?
+  businessHours      String?
+  instagram          String?
+  tiktok             String?
+  facebook           String?
+  offersDelivery     Boolean       @default(true)
+  offersPickup       Boolean       @default(true)
+  deliveryCost       Int?
+  deliveryNote       String?
+  bankDetails        String?
   userId             String?       @unique
 
   trialEndsAt        DateTime?
