@@ -201,27 +201,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // 7. Comprobar que estén presentes los campos obligatorios
-    for (const field of fields) {
-      if (field.required) {
-        const match = values.find(
-          (item: { fieldId: string; value: string }) =>
-            item.fieldId === field.id
-        );
-        const isEmpty = !match || match.value.trim() === "";
-        const isUncheckedRequired =
-          field.type === "CHECKBOX" && match?.value.trim() !== "true";
-
-        if (isEmpty || isUncheckedRequired) {
-          return NextResponse.json(
-            { error: `El campo "${field.name}" es obligatorio` },
-            { status: 400 }
-          );
-        }
-      }
-    }
-
-    // 8. Crear producto
+    // 7. Crear producto (solo se validan los grupos/opcionales efectivamente agregados a este producto)
     const product = await prisma.product.create({
       data: {
         storeId,

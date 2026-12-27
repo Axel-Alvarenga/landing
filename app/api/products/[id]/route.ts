@@ -232,19 +232,6 @@ export async function PUT(
         }
       }
 
-      for (const field of fields) {
-        if (
-          field.required &&
-          !customFieldValues.some(
-            (item: any) => item.fieldId === field.id && item.value.trim() !== ""
-          )
-        ) {
-          return NextResponse.json(
-            { error: `El campo "${field.name}" es obligatorio` },
-            { status: 400 }
-          );
-        }
-      }
     }
 
     // Actualizar producto en UNA sola operación atómica.
