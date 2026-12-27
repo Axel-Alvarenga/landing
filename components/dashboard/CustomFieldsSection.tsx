@@ -17,9 +17,12 @@ import {
   ListChecks,
 } from "lucide-react";
 import {
+  disableOption,
+  enableOption,
+  formatOptionInactiveLabel,
   getOptionLabel,
   isOptionDisabled,
-  toggleOptionDisabled,
+  type OptionDeactivateDuration,
 } from "@/lib/custom-fields";
 
 interface CustomFieldsSectionProps {
@@ -89,6 +92,13 @@ export function CustomFieldsSection({
   const [quickOptionField, setQuickOptionField] = useState<any | null>(null);
   const [quickOptionText, setQuickOptionText] = useState("");
   const [savingQuickOption, setSavingQuickOption] = useState(false);
+
+  // Estado para el modal de desactivar una opción (30m / hoy / indefinido)
+  const [optionToDeactivate, setOptionToDeactivate] = useState<{
+    field: any;
+    rawOption: string;
+    label: string;
+  } | null>(null);
 
   // Mantener siempre un campo seleccionado en escritorio si existen campos
   useEffect(() => {
@@ -219,9 +229,36 @@ export function CustomFieldsSection({
   };
 
   const handleToggleSingleOption = async (field: any, targetRaw: string) => {
+    if (!isOptionDisabled(targetRaw)) {
+      setOptionToDeactivate({
+        field,
+        rawOption: targetRaw,
+        label: getOptionLabel(targetRaw),
+      });
+      return;
+    }
+
     const currentOpts: string[] = field.options || [];
     const nextOptions = currentOpts.map((opt) =>
-      opt === targetRaw ? toggleOptionDisabled(opt) : opt
+      opt === targetRaw ? enableOption(opt) : opt
+    );
+    if (onQuickUpdateOptions) {
+      await onQuickUpdateOptions(field, nextOptions);
+    } else {
+      handleOpenEdit({ ...field, options: nextOptions });
+    }
+  };
+
+  const handleConfirmDeactivateOption = async (
+    duration: OptionDeactivateDuration
+  ) => {
+    if (!optionToDeactivate) return;
+    const { field, rawOption } = optionToDeactivate;
+    setOptionToDeactivate(null);
+
+    const currentOpts: string[] = field.options || [];
+    const nextOptions = currentOpts.map((opt) =>
+      opt === rawOption ? disableOption(opt, duration) : opt
     );
     if (onQuickUpdateOptions) {
       await onQuickUpdateOptions(field, nextOptions);
@@ -391,6 +428,9 @@ export function CustomFieldsSection({
               {options.map((opt: string) => {
                 const disabled = isOptionDisabled(opt);
                 const label = getOptionLabel(opt);
+                const inactiveLabel = disabled
+                  ? formatOptionInactiveLabel(opt)
+                  : null;
 
                 return (
                   <div
@@ -409,7 +449,9 @@ export function CustomFieldsSection({
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {disabled
-                          ? "No disponible en tienda"
+                          ? inactiveLabel
+                            ? `No disponible · ${inactiveLabel}`
+                            : "No disponible en tienda"
                           : "Opción disponible"}
                       </p>
                     </div>
@@ -475,6 +517,87 @@ export function CustomFieldsSection({
 
   return (
     <div className="space-y-4">
+      {/* MODAL: Desactivar opción (3 opciones igual que en Productos) */}
+      {optionToDeactivate && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => setOptionToDeactivate(null)}
+        >
+          <div
+            className="w-full max-w-md bg-[#15181e] border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="text-lg font-bold text-white">
+                Desactivar opción
+              </h3>
+              <p className="text-sm text-slate-400 mt-1">
+                ¿Por cuánto tiempo querés ocultar{" "}
+                <span className="text-white font-medium">
+                  {optionToDeactivate.label}
+                </span>{" "}
+                del grupo{" "}
+                <span className="text-white font-medium">
+                  {optionToDeactivate.field.name}
+                </span>
+                ?
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => handleConfirmDeactivateOption("30m")}
+                className="w-full text-left p-3.5 rounded-xl bg-[#1a1e26] border border-slate-800 hover:border-emerald-500/50 hover:bg-[#1f242e] transition group"
+              >
+                <p className="text-sm font-semibold text-white group-hover:text-emerald-400 transition">
+                  ⏱ Desactivar por 30 minutos
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Se volverá a mostrar automáticamente pasados 30 minutos.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleConfirmDeactivateOption("today")}
+                className="w-full text-left p-3.5 rounded-xl bg-[#1a1e26] border border-slate-800 hover:border-emerald-500/50 hover:bg-[#1f242e] transition group"
+              >
+                <p className="text-sm font-semibold text-white group-hover:text-emerald-400 transition">
+                  📅 Desactivar por hoy
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Permanecerá oculta hasta las 23:59 de hoy y volverá mañana.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleConfirmDeactivateOption("indefinite")}
+                className="w-full text-left p-3.5 rounded-xl bg-[#1a1e26] border border-slate-800 hover:border-amber-500/50 hover:bg-[#1f242e] transition group"
+              >
+                <p className="text-sm font-semibold text-white group-hover:text-amber-400 transition">
+                  ⏸ Desactivar hasta que la vuelva a activar
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  No se mostrará en la tienda hasta que la actives manualmente.
+                </p>
+              </button>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setOptionToDeactivate(null)}
+                className="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 rounded-lg hover:bg-slate-700 transition"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ===================================================================== */}
       {/* MODAL 1: Agregar / Editar grupo de opciones (estilo captura 2)        */}
       {/* ===================================================================== */}

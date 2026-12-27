@@ -4,6 +4,7 @@
 import { useState } from "react";
 import type { CustomField, Product, SelectedOption } from "@/lib/store/types";
 import { formatPrice } from "@/lib/store/format";
+import { getOptionLabel, isOptionDisabled } from "@/lib/custom-fields";
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -46,8 +47,8 @@ export function ProductDetailModal({
 
     const disabledSet = new Set(
       (field.options || [])
-        .filter((opt) => opt.startsWith("__OFF__:"))
-        .map((opt) => opt.slice("__OFF__:".length).trim().toLowerCase())
+        .filter((opt) => isOptionDisabled(opt))
+        .map((opt) => getOptionLabel(opt).trim().toLowerCase())
     );
 
     return cfv.value
