@@ -120,10 +120,12 @@ export function useProducts({
             newProduct.category.trim() !== ""
               ? newProduct.category.trim()
               : "General",
-          customFieldValues: customFields.map((field) => ({
-            fieldId: field.id,
-            value: customFieldValues[field.id] ?? "",
-          })),
+          customFieldValues: customFields
+            .filter((field) => (customFieldValues[field.id] ?? "").trim() !== "")
+            .map((field) => ({
+              fieldId: field.id,
+              value: customFieldValues[field.id].trim(),
+            })),
         }),
       });
 
