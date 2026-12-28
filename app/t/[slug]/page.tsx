@@ -73,6 +73,8 @@ export default function StorePage({
         store={store}
         isLightTheme={isLightTheme}
         navClass={theme.nav}
+        themeAccent={theme.accent}
+        themeButtonRadius={theme.buttonRadius}
         searchQuery={filters.searchQuery}
         onSearchChange={filters.setSearchQuery}
         totalItems={totalItems}
@@ -89,6 +91,9 @@ export default function StorePage({
         businessHours={store.businessHours}
         offersDelivery={store.offersDelivery}
         offersPickup={store.offersPickup}
+        isLightTheme={isLightTheme}
+        themeCard={theme.card}
+        themeAccent={theme.accent}
       />
 
       <main className="max-w-6xl mx-auto px-4 pb-24">
